@@ -8,11 +8,14 @@ from datetime import datetime
 
 import pystray
 from PIL import Image, ImageDraw
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, send_from_directory
 
 app = Flask(__name__)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+APP_NAME = "TaskOrbit"
+ASSETS_DIR = os.path.join(BASE_DIR, "assets")
+APP_ICON_FILE = os.path.join(ASSETS_DIR, "taskorbit-icon.png")
 DATA_DIR = os.path.join(BASE_DIR, "data")
 TASKS_FILE = os.path.join(DATA_DIR, "tasks.json")
 LOGS_FILE = os.path.join(DATA_DIR, "logs.json")
@@ -196,6 +199,11 @@ def index():
     return render_template("index.html")
 
 
+@app.route("/assets/<path:filename>")
+def assets(filename):
+    return send_from_directory(ASSETS_DIR, filename)
+
+
 @app.route("/api/tasks", methods=["GET"])
 def get_tasks():
     tasks = load_json(TASKS_FILE)
@@ -329,9 +337,12 @@ if __name__ == "__main__":
     flask_thread = threading.Thread(target=run_flask, daemon=True)
     flask_thread.start()
 
-    icon_image = Image.new("RGB", (32, 32), "#2563eb")
-    draw = ImageDraw.Draw(icon_image)
-    draw.text((8, 4), "D", fill="white")
+    if os.path.exists(APP_ICON_FILE):
+        icon_image = Image.open(APP_ICON_FILE).convert("RGBA")
+    else:
+        icon_image = Image.new("RGB", (32, 32), "#2563eb")
+        draw = ImageDraw.Draw(icon_image)
+        draw.text((8, 4), "T", fill="white")
 
     def on_open():
         webbrowser.open("http://localhost:5000")
@@ -340,9 +351,9 @@ if __name__ == "__main__":
         os._exit(0)
 
     tray_icon = pystray.Icon(
-        "gamedailytask",
+        "taskorbit",
         icon_image,
-        "GameDailyTask",
+        APP_NAME,
         menu=pystray.Menu(
             pystray.MenuItem("打开面板", on_open, default=True),
             pystray.MenuItem("退出", on_exit),
