@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>每日任务管理</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+            background: #f0f4f8;
+            color: #2d3748;
+            height: 100vh;
+            display: flex;
+        }
+
+        /* 左侧面板 */
+        .sidebar {
+            width: 340px;
+            min-width: 340px;
+            background: #ffffff;
+            border-right: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            height: 100vh;
+            position: relative;
+            box-shadow: 2px 0 8px rgba(0,0,0,0.04);
+        }
+        .sidebar.resizing {
+            user-select: none;
+        }
+        .sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .sidebar-header h2 {
+            font-size: 18px;
+            color: #ffffff;
+        }
+        .btn-add {
+            background: rgba(255,255,255,0.9);
+            color: #667eea;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+        .btn-add:hover { background: #ffffff; }
+
+        .task-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 14px;
+            background: #f7f8fc;
+        }
+        .task-card {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            border: 1px solid #e2e8f0;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        }
+        .task-card:hover { border-color: #667eea; box-shadow: 0 4px 12px rgba(102,126,234,0.15); }
+        .task-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+        .task-name {
+            font-weight: 700;
+            font-size: 15px;
+            color: #1a202c;
+        }
+        .task-type {
+            font-size: 11px;
+            padding: 3px 10px;
+            border-radius: 10px;
+            background: #ebf4ff;
+            color: #3182ce;
+            font-weight: 500;
+        }
+        .task-command {
+            font-size: 12px;
+            color: #718096;
+            background: #f7fafc;
+            padding: 6px 8px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+            word-break: break-all;
+            line-height: 1.5;
+            font-family: "Cascadia Code", "Consolas", monospace;
+            border: 1px solid #edf2f7;
+        }
+        .task-actions {
+            display: flex;
+            gap: 8px;
+        }
+        .btn-run {
+            flex: 1;
+            padding: 9px 0;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            background: #48bb78;
+            color: #ffffff;
+            transition: background 0.2s;
+        }
+        .btn-run:hover { background: #38a169; }
+        .btn-run.running {
+            background: #e53e3e;
+            color: #ffffff;
+            cursor: pointer;
+        }
+        .btn-run.running:hover { background: #c53030; }
+        .btn-run:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-more {
+            width: 42px;
+            height: 37px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 22px;
+            line-height: 1;
+            font-weight: 700;
+            background: #edf2f7;
+            color: #4a5568;
+            transition: background 0.2s, color 0.2s;
+        }
+        .btn-more:hover {
+            background: #e2e8f0;
+            color: #2d3748;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        /* 右侧主区域 */
+        .main {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+        .main-header {
+            padding: 20px 28px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #ffffff;
+        }
+        .month-nav {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .month-nav button {
+            background: #edf2f7;
+            border: 1px solid #e2e8f0;
+            color: #4a5568;
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.2s;
+        }
+        .month-nav button:hover { background: #e2e8f0; }
+        .month-title {
+            font-size: 20px;
+            font-weight: 600;
+            min-width: 160px;
+            text-align: center;
+            color: #2d3748;
+        }
+        .btn-today {
+            background: #ebf4ff;
+            border: 1px solid #bee3f8;
+            color: #3182ce;
+            padding: 6px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        .btn-today:hover { background: #bee3f8; }
+
+        /* 日历 */
+        .calendar {
+            flex: 1;
+            min-height: 0;
+            padding: 16px 28px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .cal-weekdays {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+            margin-bottom: 8px;
+        }
+        .cal-weekday {
+            text-align: center;
+            font-size: 13px;
+            color: #a0aec0;
+            padding: 6px;
+            font-weight: 600;
+        }
+        .cal-days {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+            flex: 1;
+        }
+        .cal-day {
+            background: #ffffff;
+            border-radius: 8px;
+            padding: 8px;
+            min-height: 70px;
+            cursor: pointer;
+            border: 1px solid #edf2f7;
+            transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+            position: relative;
+        }
+        .cal-day:hover { border-color: #cbd5e0; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+        .cal-day.today { border-color: #667eea; background: #f0f0ff; }
+        .cal-day.other-month { opacity: 0.35; }
+        .cal-day.selected { background: #ebf4ff; border-color: #3182ce; }
+        .cal-day-number {
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: #4a5568;
+        }
+        .cal-day.today .cal-day-number { color: #667eea; }
+        .cal-dots {
+            display: flex;
+            gap: 3px;
+            flex-wrap: wrap;
+        }
+        .cal-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+        }
+        .cal-dot.success { background: #38a169; }
+        .cal-dot.failed { background: #e53e3e; }
+        .cal-dot.running { background: #ecc94b; }
+        .cal-dot.timeout { background: #dd6b20; }
+        .cal-dot.error { background: #c53030; }
+        .cal-dot.stopped { background: #718096; }
+
+        /* 日志面板 */
+        .log-panel {
+            height: 260px;
+            min-height: 180px;
+            flex-shrink: 0;
+            background: #ffffff;
+            display: flex;
+            flex-direction: column;
+            border-top: 1px solid #e2e8f0;
+        }
+        .log-panel-resizer {
+            height: 18px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: row-resize;
+            background: #ffffff;
+            touch-action: none;
+            user-select: none;
+        }
+        .log-panel-resizer::before {
+            content: "";
+            width: 52px;
+            height: 4px;
+            border-radius: 999px;
+            background: #cbd5e0;
+            transition: background 0.2s;
+        }
+        .log-panel-resizer:hover::before,
+        .log-panel.dragging .log-panel-resizer::before {
+            background: #a0aec0;
+        }
+        .log-panel-body {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            padding: 12px 28px 16px;
+        }
+        .log-panel-header {
+            flex-shrink: 0;
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #667eea;
+        }
+        #logList {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+        }
+        .log-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 12px;
+            background: #f7fafc;
+            border-radius: 8px;
+            margin-bottom: 6px;
+            font-size: 13px;
+            border: 1px solid #edf2f7;
+        }
+        .log-status {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .log-status.success { background: #38a169; }
+        .log-status.failed { background: #e53e3e; }
+        .log-status.running { background: #ecc94b; }
+        .log-status.timeout { background: #dd6b20; }
+        .log-status.error { background: #c53030; }
+        .log-status.stopped { background: #718096; }
+        .log-name { font-weight: 600; min-width: 100px; color: #2d3748; }
+        .log-time { color: #a0aec0; }
+        .log-duration { color: #a0aec0; margin-left: auto; }
+        .log-empty {
+            color: #a0aec0;
+            text-align: center;
+            padding: 20px;
+            font-size: 14px;
+        }
+
+        /* 弹窗 */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.3);
+            backdrop-filter: blur(4px);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal {
+            background: #ffffff;
+            border-radius: 14px;
+            padding: 28px;
+            width: 420px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+        }
+        .modal h3 {
+            margin-bottom: 20px;
+            font-size: 18px;
+            color: #667eea;
+        }
+        .form-group {
+            margin-bottom: 16px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 13px;
+            color: #718096;
+        }
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 10px 12px;
+            background: #f7fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            color: #2d3748;
+            font-size: 14px;
+            outline: none;
+        }
+        .form-group input:focus, .form-group select:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102,126,234,0.15);
+        }
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 20px;
+        }
+        .btn-cancel {
+            padding: 8px 18px;
+            border: 1px solid #e2e8f0;
+            background: transparent;
+            color: #718096;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn-cancel:hover { background: #f7fafc; }
+        .btn-confirm {
+            padding: 8px 18px;
+            border: none;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #ffffff;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .btn-confirm:hover { opacity: 0.9; }
+        .btn-danger {
+            padding: 8px 18px;
+            border: none;
+            background: #fff5f5;
+            color: #e53e3e;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .btn-danger:hover { background: #fed7d7; }
+        .detail-modal {
+            width: 560px;
+            padding: 30px 32px;
+        }
+        .detail-header {
+            margin-bottom: 22px;
+        }
+        .detail-name-input {
+            width: 100%;
+            border: none;
+            border-bottom: 2px solid transparent;
+            padding: 0 0 8px;
+            color: #667eea;
+            font-size: 22px;
+            line-height: 1.3;
+            font-weight: 700;
+            outline: none;
+            background: transparent;
+        }
+        .detail-name-input:focus {
+            border-bottom-color: #c3dafe;
+        }
+        .detail-meta {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+            padding: 16px 0 18px;
+            border-top: 1px solid #edf2f7;
+            border-bottom: 1px solid #edf2f7;
+            margin-bottom: 20px;
+        }
+        .detail-row {
+            display: grid;
+            align-content: start;
+            gap: 8px;
+            min-width: 0;
+        }
+        .detail-label {
+            font-size: 13px;
+            color: #a0aec0;
+            font-weight: 600;
+        }
+        .detail-value {
+            color: #2d3748;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .detail-editor {
+            display: grid;
+            gap: 8px;
+        }
+        .detail-command-input {
+            width: 100%;
+            min-height: 96px;
+            resize: vertical;
+            background: #f7fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 14px;
+            color: #4a5568;
+            line-height: 1.6;
+            outline: none;
+        }
+        .detail-command-input:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102,126,234,0.12);
+        }
+        .detail-status {
+            display: inline-flex;
+            align-items: center;
+            width: fit-content;
+            padding: 3px 10px;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .detail-status.idle {
+            background: #edf2f7;
+            color: #4a5568;
+        }
+        .detail-status.running {
+            background: #fefcbf;
+            color: #744210;
+        }
+        .detail-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-top: 24px;
+        }
+        .detail-action-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        /* 输出弹窗 */
+        .output-content {
+            background: #f7fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            word-break: break-all;
+            line-height: 1.6;
+            color: #4a5568;
+        }
+
+        /* 滚动条 */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e0; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a0aec0; }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2>任务列表</h2>
+            <button class="btn-add" onclick="showAddModal()">+ 添加任务</button>
+        </div>
+        <div class="task-list" id="taskList"></div>
+    </div>
+
+    <div class="main">
+        <div class="main-header">
+            <div class="month-nav">
+                <button onclick="changeMonth(-1)">&lt;</button>
+                <span class="month-title" id="monthTitle"></span>
+                <button onclick="changeMonth(1)">&gt;</button>
+            </div>
+            <button class="btn-today" onclick="goToday()">今天</button>
+        </div>
+        <div class="calendar">
+            <div class="cal-weekdays">
+                <div class="cal-weekday">一</div>
+                <div class="cal-weekday">二</div>
+                <div class="cal-weekday">三</div>
+                <div class="cal-weekday">四</div>
+                <div class="cal-weekday">五</div>
+                <div class="cal-weekday">六</div>
+                <div class="cal-weekday">日</div>
+            </div>
+            <div class="cal-days" id="calDays"></div>
+        </div>
+        <div class="log-panel" id="logPanel">
+            <div class="log-panel-resizer" id="logPanelResizer" title="拖动调整运行记录高度"></div>
+            <div class="log-panel-body">
+                <div class="log-panel-header" id="logPanelHeader">选择日期查看运行记录</div>
+                <div id="logList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 添加任务弹窗 -->
+    <div class="modal-overlay" id="addModal">
+        <div class="modal">
+            <h3>添加新任务</h3>
+            <div class="form-group">
+                <label>任务名称</label>
+                <input type="text" id="taskName" placeholder="例如：原神日常">
+            </div>
+            <div class="form-group">
+                <label>执行命令</label>
+                <input type="text" id="taskCommand" placeholder='例如：python "D:\\script.py"'>
+            </div>
+            <div class="form-group">
+                <label>任务类型</label>
+                <select id="taskType">
+                    <option value="python">Python 脚本</option>
+                    <option value="executable">可执行文件</option>
+                    <option value="custom">自定义命令</option>
+                </select>
+            </div>
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="hideAddModal()">取消</button>
+                <button class="btn-confirm" onclick="addTask()">添加</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 任务详情弹窗 -->
+    <div class="modal-overlay" id="detailModal">
+        <div class="modal detail-modal">
+            <div class="detail-header">
+                <input class="detail-name-input" type="text" id="detailName" aria-label="任务名称">
+            </div>
+            <div class="detail-meta">
+                <div class="detail-row">
+                    <div class="detail-label">任务类型</div>
+                    <div class="detail-value" id="detailType"></div>
+                </div>
+                <div class="detail-row">
+                    <div class="detail-label">运行状态</div>
+                    <div class="detail-value">
+                        <span class="detail-status idle" id="detailStatus"></span>
+                    </div>
+                </div>
+                <div class="detail-row">
+                    <div class="detail-label">创建日期</div>
+                    <div class="detail-value" id="detailCreated"></div>
+                </div>
+            </div>
+            <div class="detail-editor">
+                <div class="detail-label">执行命令</div>
+                <textarea class="detail-command-input" id="detailCommand" aria-label="执行命令"></textarea>
+            </div>
+            <div class="detail-actions">
+                <button class="btn-danger" onclick="deleteSelectedTask()">删除任务</button>
+                <div class="detail-action-group">
+                    <button class="btn-cancel" onclick="hideDetailModal()">关闭</button>
+                    <button class="btn-confirm" onclick="saveSelectedTask()">保存修改</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 输出详情弹窗 -->
+    <div class="modal-overlay" id="outputModal">
+        <div class="modal" style="width: 560px;">
+            <h3 id="outputTitle">运行输出</h3>
+            <div class="output-content" id="outputContent"></div>
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="hideOutputModal()">关闭</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+let currentYear, currentMonth, selectedDate;
+let currentLogs = [];
+let currentTasks = [];
+let selectedTaskId = null;
+let taskPolls = {};
+const SIDEBAR_DEFAULT_WIDTH = 340;
+const SIDEBAR_MIN_WIDTH = 280;
+const MAIN_MIN_WIDTH = 760;
+const SIDEBAR_EDGE_HITBOX = 14;
+const LOG_PANEL_DEFAULT_HEIGHT = 260;
+const LOG_PANEL_MIN_HEIGHT = 180;
+const CALENDAR_MIN_HEIGHT = 220;
+
+const today = new Date();
+currentYear = today.getFullYear();
+currentMonth = today.getMonth();
+selectedDate = formatDate(today);
+
+const TASK_COLORS = ['#667eea', '#38a169', '#e53e3e', '#d69e2e', '#805ad5', '#319795', '#dd6b20', '#3182ce'];
+
+function formatDate(d) {
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function getMonthStr() {
+    return `${currentYear}-${String(currentMonth+1).padStart(2,'0')}`;
+}
+
+async function api(url, options = {}) {
+    const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json' },
+        ...options,
+    });
+    return res.json();
+}
+
+function applySidebarWidth(width) {
+    const sidebar = document.querySelector('.sidebar');
+    const maxWidth = Math.max(SIDEBAR_MIN_WIDTH, document.body.clientWidth - MAIN_MIN_WIDTH);
+    const nextWidth = Math.min(Math.max(width, SIDEBAR_MIN_WIDTH), maxWidth);
+    sidebar.style.width = `${nextWidth}px`;
+    sidebar.style.minWidth = `${nextWidth}px`;
+    localStorage.setItem('sidebarWidth', String(nextWidth));
+}
+
+function initSidebarResize() {
+    const sidebar = document.querySelector('.sidebar');
+    const storedWidth = Number(localStorage.getItem('sidebarWidth'));
+    applySidebarWidth(Number.isFinite(storedWidth) && storedWidth > 0 ? storedWidth : SIDEBAR_DEFAULT_WIDTH);
+
+    let startX = 0;
+    let startWidth = 0;
+    let resizing = false;
+
+    function isNearRightEdge(event) {
+        const rect = sidebar.getBoundingClientRect();
+        return event.clientY >= rect.top
+            && event.clientY <= rect.bottom
+            && event.clientX >= rect.right - SIDEBAR_EDGE_HITBOX
+            && event.clientX <= rect.right + SIDEBAR_EDGE_HITBOX;
+    }
+
+    function syncHoverCursor(event) {
+        if (resizing) return;
+        sidebar.style.cursor = isNearRightEdge(event) ? 'col-resize' : '';
+    }
+
+    function onPointerMove(event) {
+        const nextWidth = startWidth + (event.clientX - startX);
+        applySidebarWidth(nextWidth);
+    }
+
+    function onPointerUp() {
+        resizing = false;
+        sidebar.classList.remove('resizing');
+        sidebar.style.cursor = '';
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+    }
+
+    sidebar.addEventListener('pointermove', syncHoverCursor);
+    sidebar.addEventListener('pointerleave', () => {
+        if (!resizing) sidebar.style.cursor = '';
+    });
+    sidebar.addEventListener('pointerdown', event => {
+        if (!isNearRightEdge(event)) return;
+        event.preventDefault();
+        resizing = true;
+        startX = event.clientX;
+        startWidth = sidebar.getBoundingClientRect().width;
+        sidebar.classList.add('resizing');
+        sidebar.style.cursor = 'col-resize';
+        document.body.style.cursor = 'col-resize';
+        document.body.style.userSelect = 'none';
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
+    });
+
+    window.addEventListener('resize', () => {
+        const currentWidth = sidebar.getBoundingClientRect().width || SIDEBAR_DEFAULT_WIDTH;
+        applySidebarWidth(currentWidth);
+    });
+}
+
+function applyLogPanelHeight(height) {
+    const panel = document.getElementById('logPanel');
+    const main = document.querySelector('.main');
+    const header = document.querySelector('.main-header');
+    const maxHeight = Math.max(LOG_PANEL_MIN_HEIGHT, main.clientHeight - header.offsetHeight - CALENDAR_MIN_HEIGHT);
+    const nextHeight = Math.min(Math.max(height, LOG_PANEL_MIN_HEIGHT), maxHeight);
+    panel.style.height = `${nextHeight}px`;
+    localStorage.setItem('logPanelHeight', String(nextHeight));
+}
+
+function initLogPanelResize() {
+    const panel = document.getElementById('logPanel');
+    const resizer = document.getElementById('logPanelResizer');
+    const storedHeight = Number(localStorage.getItem('logPanelHeight'));
+    applyLogPanelHeight(Number.isFinite(storedHeight) && storedHeight > 0 ? storedHeight : LOG_PANEL_DEFAULT_HEIGHT);
+
+    let startY = 0;
+    let startHeight = 0;
+
+    function onPointerMove(event) {
+        const nextHeight = startHeight - (event.clientY - startY);
+        applyLogPanelHeight(nextHeight);
+    }
+
+    function onPointerUp() {
+        panel.classList.remove('dragging');
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+    }
+
+    resizer.addEventListener('pointerdown', event => {
+        startY = event.clientY;
+        startHeight = panel.getBoundingClientRect().height;
+        panel.classList.add('dragging');
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
+    });
+
+    window.addEventListener('resize', () => {
+        const currentHeight = panel.getBoundingClientRect().height || LOG_PANEL_DEFAULT_HEIGHT;
+        applyLogPanelHeight(currentHeight);
+    });
+}
+
+// ============ 任务列表 ============
+
+async function loadTasks() {
+    const tasks = await api('/api/tasks');
+    currentTasks = tasks;
+    const container = document.getElementById('taskList');
+    container.innerHTML = tasks.map((t, i) => `
+        <div class="task-card" style="border-left: 4px solid ${TASK_COLORS[i % TASK_COLORS.length]}">
+            <div class="task-card-header">
+                <span class="task-name">${esc(t.name)}</span>
+                <span class="task-type">${typeLabel(t.type)}</span>
+            </div>
+            <div class="task-command">${esc(t.command)}</div>
+            <div class="task-actions">
+                <button class="btn-run ${t.running ? 'running' : ''}"
+                        onclick="toggleTask('${t.id}')">
+                    ${t.running ? '停止' : '运行'}
+                </button>
+                <button class="btn-more" onclick="showTaskDetails('${t.id}')" title="查看详情" aria-label="查看任务详情">⋯</button>
+            </div>
+        </div>
+    `).join('');
+}
+
+function typeLabel(type) {
+    return { python: 'Python', executable: 'EXE', custom: '自定义' }[type] || type;
+}
+
+function esc(s) {
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+}
+
+async function toggleTask(id) {
+    const task = currentTasks.find(t => t.id === id);
+    if (task && task.running) {
+        await stopTask(id);
+    } else {
+        await runTask(id);
+    }
+}
+
+async function runTask(id) {
+    const result = await api(`/api/tasks/${id}/run`, { method: 'POST' });
+    if (result.error) {
+        alert(result.error);
+        return;
+    }
+    loadTasks();
+    pollTask(id);
+}
+
+async function stopTask(id) {
+    const result = await api(`/api/tasks/${id}/stop`, { method: 'POST' });
+    if (result.error) {
+        alert(result.error);
+        loadTasks();
+        return;
+    }
+    loadTasks();
+    loadLogs();
+    pollTask(id);
+}
+
+function pollTask(id) {
+    if (taskPolls[id]) return;
+    const interval = setInterval(async () => {
+        const res = await api(`/api/status/${id}`);
+        if (!res.running) {
+            clearInterval(interval);
+            delete taskPolls[id];
+            loadTasks();
+            loadLogs();
+        }
+    }, 2000);
+    taskPolls[id] = interval;
+}
+
+async function deleteTask(id, name) {
+    if (!confirm(`确定删除任务「${name}」？`)) return;
+    await api(`/api/tasks/${id}`, { method: 'DELETE' });
+    loadTasks();
+}
+
+function showTaskDetails(id) {
+    const task = currentTasks.find(t => t.id === id);
+    if (!task) return;
+
+    selectedTaskId = id;
+    document.getElementById('detailName').value = task.name;
+    document.getElementById('detailType').textContent = typeLabel(task.type);
+    document.getElementById('detailCreated').textContent = task.created_at || '-';
+    document.getElementById('detailCommand').value = task.command;
+
+    const status = document.getElementById('detailStatus');
+    status.textContent = task.running ? '运行中' : '空闲';
+    status.className = `detail-status ${task.running ? 'running' : 'idle'}`;
+
+    document.getElementById('detailModal').classList.add('show');
+    document.getElementById('detailName').focus();
+}
+
+function hideDetailModal() {
+    document.getElementById('detailModal').classList.remove('show');
+    selectedTaskId = null;
+}
+
+async function deleteSelectedTask() {
+    const task = currentTasks.find(t => t.id === selectedTaskId);
+    if (!task) return;
+
+    if (!confirm(`确定删除任务「${task.name}」？`)) return;
+    await api(`/api/tasks/${task.id}`, { method: 'DELETE' });
+    hideDetailModal();
+    loadTasks();
+}
+
+async function saveSelectedTask() {
+    const task = currentTasks.find(t => t.id === selectedTaskId);
+    if (!task) return;
+
+    const name = document.getElementById('detailName').value.trim();
+    const command = document.getElementById('detailCommand').value.trim();
+    if (!name || !command) {
+        alert('请填写任务名称和执行命令');
+        return;
+    }
+
+    const result = await api(`/api/tasks/${task.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ name, command }),
+    });
+    if (result.error) {
+        alert(result.error);
+        return;
+    }
+
+    hideDetailModal();
+    loadTasks();
+}
+
+// ============ 添加任务 ============
+
+function showAddModal() {
+    document.getElementById('addModal').classList.add('show');
+    document.getElementById('taskName').focus();
+}
+function hideAddModal() {
+    document.getElementById('addModal').classList.remove('show');
+    document.getElementById('taskName').value = '';
+    document.getElementById('taskCommand').value = '';
+}
+
+async function addTask() {
+    const name = document.getElementById('taskName').value.trim();
+    const command = document.getElementById('taskCommand').value.trim();
+    const type = document.getElementById('taskType').value;
+    if (!name || !command) {
+        alert('请填写任务名称和执行命令');
+        return;
+    }
+    await api('/api/tasks', {
+        method: 'POST',
+        body: JSON.stringify({ name, command, type }),
+    });
+    hideAddModal();
+    loadTasks();
+}
+
+// ============ 日历 ============
+
+function renderCalendar() {
+    document.getElementById('monthTitle').textContent = `${currentYear} 年 ${currentMonth + 1} 月`;
+
+    const firstDay = new Date(currentYear, currentMonth, 1);
+    let startWeekday = firstDay.getDay();
+    if (startWeekday === 0) startWeekday = 7;
+    startWeekday--;
+
+    const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+    const daysInPrev = new Date(currentYear, currentMonth, 0).getDate();
+
+    const todayStr = formatDate(new Date());
+    const logMap = {};
+    currentLogs.forEach(l => {
+        if (!logMap[l.date]) logMap[l.date] = [];
+        logMap[l.date].push(l);
+    });
+
+    let html = '';
+    const totalCells = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
+
+    for (let i = 0; i < totalCells; i++) {
+        const dayNum = i - startWeekday + 1;
+        let dateStr, displayNum, isOther = false;
+
+        if (dayNum < 1) {
+            displayNum = daysInPrev + dayNum;
+            const d = new Date(currentYear, currentMonth - 1, displayNum);
+            dateStr = formatDate(d);
+            isOther = true;
+        } else if (dayNum > daysInMonth) {
+            displayNum = dayNum - daysInMonth;
+            const d = new Date(currentYear, currentMonth + 1, displayNum);
+            dateStr = formatDate(d);
+            isOther = true;
+        } else {
+            displayNum = dayNum;
+            dateStr = formatDate(new Date(currentYear, currentMonth, dayNum));
+        }
+
+        const isToday = dateStr === todayStr;
+        const isSelected = dateStr === selectedDate;
+        const dayLogs = logMap[dateStr] || [];
+
+        let dots = '';
+        const seen = new Set();
+        dayLogs.forEach(l => {
+            if (!seen.has(l.task_id)) {
+                seen.add(l.task_id);
+                dots += `<div class="cal-dot ${l.status}"></div>`;
+            }
+        });
+
+        html += `
+            <div class="cal-day ${isToday ? 'today' : ''} ${isOther ? 'other-month' : ''} ${isSelected ? 'selected' : ''}"
+                 onclick="selectDate('${dateStr}')">
+                <div class="cal-day-number">${displayNum}</div>
+                <div class="cal-dots">${dots}</div>
+            </div>
+        `;
+    }
+
+    document.getElementById('calDays').innerHTML = html;
+}
+
+function changeMonth(delta) {
+    currentMonth += delta;
+    if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+    if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+    loadLogs();
+}
+
+function goToday() {
+    const t = new Date();
+    currentYear = t.getFullYear();
+    currentMonth = t.getMonth();
+    selectedDate = formatDate(t);
+    loadLogs();
+}
+
+function selectDate(dateStr) {
+    selectedDate = dateStr;
+    renderCalendar();
+    renderDayLogs();
+}
+
+// ============ 日志 ============
+
+async function loadLogs() {
+    currentLogs = await api(`/api/logs?month=${getMonthStr()}`);
+    renderCalendar();
+    renderDayLogs();
+}
+
+function renderDayLogs() {
+    const dayLogs = currentLogs.filter(l => l.date === selectedDate);
+    const header = document.getElementById('logPanelHeader');
+    header.textContent = `${selectedDate} 运行记录 (${dayLogs.length})`;
+
+    const container = document.getElementById('logList');
+    if (dayLogs.length === 0) {
+        container.innerHTML = '<div class="log-empty">当天暂无运行记录</div>';
+        return;
+    }
+
+    container.innerHTML = dayLogs.map(l => {
+        const startTime = new Date(l.start_time).toLocaleTimeString('zh-CN', { hour12: false });
+        let duration = '';
+        if (l.end_time) {
+            const sec = Math.round((new Date(l.end_time) - new Date(l.start_time)) / 1000);
+            duration = sec >= 60 ? `${Math.floor(sec/60)}分${sec%60}秒` : `${sec}秒`;
+        } else {
+            duration = '运行中...';
+        }
+        const statusText = { success:'成功', failed:'失败', running:'运行中', timeout:'超时', error:'出错', stopped:'已停止' }[l.status] || l.status;
+        const statusColor = { success:'#38a169', running:'#d69e2e', stopped:'#718096', timeout:'#dd6b20' }[l.status] || '#e53e3e';
+        return `
+            <div class="log-item" style="cursor:pointer" onclick="showOutput('${esc(l.task_name)}', \`${btoa(encodeURIComponent(l.output || '无输出'))}\`)">
+                <div class="log-status ${l.status}"></div>
+                <span class="log-name">${esc(l.task_name)}</span>
+                <span class="log-time">${startTime}</span>
+                <span style="color:${statusColor}">${statusText}</span>
+                <span class="log-duration">${duration}</span>
+            </div>
+        `;
+    }).join('');
+}
+
+function showOutput(name, encoded) {
+    document.getElementById('outputTitle').textContent = `${name} - 运行输出`;
+    document.getElementById('outputContent').textContent = decodeURIComponent(atob(encoded));
+    document.getElementById('outputModal').classList.add('show');
+}
+function hideOutputModal() {
+    document.getElementById('outputModal').classList.remove('show');
+}
+
+// 点击弹窗外部关闭
+document.querySelectorAll('.modal-overlay').forEach(el => {
+    el.addEventListener('click', e => {
+        if (e.target === el) el.classList.remove('show');
+    });
+});
+
+// ESC 关闭弹窗
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+        document.querySelectorAll('.modal-overlay.show').forEach(el => el.classList.remove('show'));
+    }
+});
+
+// 初始化
+initSidebarResize();
+initLogPanelResize();
+loadTasks();
+loadLogs();
+
+// 定期刷新任务状态
+setInterval(loadTasks, 5000);
+</script>
+</body>
+</html>

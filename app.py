@@ -1,0 +1,353 @@
+import json
+import os
+import subprocess
+import threading
+import uuid
+import webbrowser
+from datetime import datetime
+
+import pystray
+from PIL import Image, ImageDraw
+from flask import Flask, jsonify, render_template, request
+
+app = Flask(__name__)
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+TASKS_FILE = os.path.join(DATA_DIR, "tasks.json")
+LOGS_FILE = os.path.join(DATA_DIR, "logs.json")
+
+running_tasks = {}
+running_lock = threading.Lock()
+
+DEFAULT_TASKS = [
+    {
+        "id": "task_mihoyo",
+        "name": "米游社签到",
+        "command": 'python "D:\\programs\\MihoyoBBSTools-master\\main.py"',
+        "type": "python",
+        "created_at": datetime.now().strftime("%Y-%m-%d"),
+    },
+    {
+        "id": "task_maa",
+        "name": "MAA 自动化",
+        "command": '"D:\\Games\\MAA-v5.23.1-win-x64\\MAA.exe"',
+        "type": "executable",
+        "created_at": datetime.now().strftime("%Y-%m-%d"),
+    },
+]
+
+
+def ensure_data_files():
+    os.makedirs(DATA_DIR, exist_ok=True)
+    if not os.path.exists(TASKS_FILE):
+        with open(TASKS_FILE, "w", encoding="utf-8") as f:
+            json.dump(DEFAULT_TASKS, f, ensure_ascii=False, indent=2)
+    if not os.path.exists(LOGS_FILE):
+        with open(LOGS_FILE, "w", encoding="utf-8") as f:
+            json.dump([], f)
+
+
+def load_json(path):
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save_json(path, data):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+
+def infer_command_cwd(command):
+    cmd_path = command.strip().strip('"').split('"')[0]
+    if os.path.exists(cmd_path):
+        return os.path.dirname(cmd_path)
+
+    if " " in command:
+        parts = command.split()
+        for p in parts[1:]:
+            p = p.strip('"')
+            if os.path.exists(p):
+                return os.path.dirname(p)
+
+    return None
+
+
+def collect_output(stdout, stderr):
+    output = stdout[-2000:] if stdout else ""
+    if stderr:
+        output += "\n[STDERR]\n" + stderr[-1000:]
+    return output
+
+
+def stop_process_tree(process):
+    if not process or process.poll() is not None:
+        return
+
+    if os.name == "nt":
+        result = subprocess.run(
+            ["taskkill", "/F", "/T", "/PID", str(process.pid)],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode == 0:
+            return
+
+    try:
+        process.terminate()
+    except Exception:
+        pass
+
+
+def run_task_thread(task_id, task_name, command):
+    start_time = datetime.now()
+    log_entry = {
+        "id": str(uuid.uuid4()),
+        "task_id": task_id,
+        "task_name": task_name,
+        "date": start_time.strftime("%Y-%m-%d"),
+        "start_time": start_time.isoformat(),
+        "end_time": None,
+        "status": "running",
+        "output": "",
+    }
+
+    logs = load_json(LOGS_FILE)
+    logs.append(log_entry)
+    save_json(LOGS_FILE, logs)
+
+    with running_lock:
+        running_tasks[task_id] = {
+            "log_id": log_entry["id"],
+            "process": None,
+            "stop_requested": False,
+        }
+
+    process = None
+    try:
+        cwd = infer_command_cwd(command)
+        popen_kwargs = {}
+        if os.name == "nt":
+            popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        else:
+            popen_kwargs["start_new_session"] = True
+
+        process = subprocess.Popen(
+            command,
+            shell=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            cwd=cwd or None,
+            **popen_kwargs,
+        )
+
+        with running_lock:
+            if task_id in running_tasks:
+                running_tasks[task_id]["process"] = process
+                stop_requested = running_tasks[task_id]["stop_requested"]
+            else:
+                stop_requested = False
+
+        if stop_requested:
+            stop_process_tree(process)
+
+        stdout, stderr = process.communicate(timeout=3600)
+        end_time = datetime.now()
+        with running_lock:
+            stop_requested = running_tasks.get(task_id, {}).get("stop_requested", False)
+
+        if stop_requested:
+            status = "stopped"
+        else:
+            status = "success" if process.returncode == 0 else "failed"
+
+        output = collect_output(stdout, stderr)
+        if status == "stopped":
+            output = "任务已手动停止。\n" + output
+    except subprocess.TimeoutExpired:
+        stop_process_tree(process)
+        try:
+            stdout, stderr = process.communicate(timeout=5)
+        except Exception:
+            stdout, stderr = "", ""
+        end_time = datetime.now()
+        status = "timeout"
+        output = "任务超时（1小时）\n" + collect_output(stdout, stderr)
+    except Exception as e:
+        end_time = datetime.now()
+        status = "error"
+        output = str(e)
+
+    logs = load_json(LOGS_FILE)
+    for log in logs:
+        if log["id"] == log_entry["id"]:
+            log["end_time"] = end_time.isoformat()
+            log["status"] = status
+            log["output"] = output
+            break
+    save_json(LOGS_FILE, logs)
+    with running_lock:
+        running_tasks.pop(task_id, None)
+
+
+@app.route("/")
+def index():
+    return render_template("index.html")
+
+
+@app.route("/api/tasks", methods=["GET"])
+def get_tasks():
+    tasks = load_json(TASKS_FILE)
+    with running_lock:
+        running_ids = set(running_tasks.keys())
+    for task in tasks:
+        task["running"] = task["id"] in running_ids
+    return jsonify(tasks)
+
+
+@app.route("/api/tasks", methods=["POST"])
+def add_task():
+    data = request.json
+    name = data.get("name", "").strip()
+    command = data.get("command", "").strip()
+    task_type = data.get("type", "custom")
+
+    if not name or not command:
+        return jsonify({"error": "名称和命令不能为空"}), 400
+
+    tasks = load_json(TASKS_FILE)
+    new_task = {
+        "id": "task_" + str(uuid.uuid4())[:8],
+        "name": name,
+        "command": command,
+        "type": task_type,
+        "created_at": datetime.now().strftime("%Y-%m-%d"),
+    }
+    tasks.append(new_task)
+    save_json(TASKS_FILE, tasks)
+    return jsonify(new_task), 201
+
+
+@app.route("/api/tasks/<task_id>", methods=["DELETE"])
+def delete_task(task_id):
+    tasks = load_json(TASKS_FILE)
+    tasks = [t for t in tasks if t["id"] != task_id]
+    save_json(TASKS_FILE, tasks)
+    return jsonify({"ok": True})
+
+
+@app.route("/api/tasks/<task_id>", methods=["PUT"])
+def update_task(task_id):
+    with running_lock:
+        is_running = task_id in running_tasks
+    if is_running:
+        return jsonify({"error": "任务运行中，结束后再修改"}), 409
+
+    data = request.json or {}
+    name = data.get("name", "").strip()
+    command = data.get("command", "").strip()
+
+    if not name or not command:
+        return jsonify({"error": "名称和命令不能为空"}), 400
+
+    tasks = load_json(TASKS_FILE)
+    task = next((t for t in tasks if t["id"] == task_id), None)
+    if not task:
+        return jsonify({"error": "任务不存在"}), 404
+
+    task["name"] = name
+    task["command"] = command
+    save_json(TASKS_FILE, tasks)
+    return jsonify(task)
+
+
+@app.route("/api/tasks/<task_id>/run", methods=["POST"])
+def run_task(task_id):
+    with running_lock:
+        is_running = task_id in running_tasks
+    if is_running:
+        return jsonify({"error": "任务正在运行中"}), 409
+
+    tasks = load_json(TASKS_FILE)
+    task = next((t for t in tasks if t["id"] == task_id), None)
+    if not task:
+        return jsonify({"error": "任务不存在"}), 404
+
+    thread = threading.Thread(
+        target=run_task_thread, args=(task_id, task["name"], task["command"])
+    )
+    thread.daemon = True
+    thread.start()
+    return jsonify({"ok": True, "message": f"任务 {task['name']} 已开始运行"})
+
+
+@app.route("/api/tasks/<task_id>/stop", methods=["POST"])
+def stop_task(task_id):
+    with running_lock:
+        task_info = running_tasks.get(task_id)
+        if not task_info:
+            return jsonify({"error": "任务没有在运行"}), 409
+
+        task_info["stop_requested"] = True
+        process = task_info.get("process")
+
+    if process and process.poll() is None:
+        stop_process_tree(process)
+
+    return jsonify({"ok": True, "message": "已发送停止请求"})
+
+
+@app.route("/api/logs", methods=["GET"])
+def get_logs():
+    month = request.args.get("month")
+    logs = load_json(LOGS_FILE)
+    if month:
+        logs = [l for l in logs if l["date"].startswith(month)]
+    return jsonify(logs)
+
+
+@app.route("/api/status/<task_id>", methods=["GET"])
+def get_task_status(task_id):
+    with running_lock:
+        task_info = running_tasks.get(task_id)
+        is_running = task_info is not None
+        log_id = task_info["log_id"] if task_info else None
+    latest_log = None
+    if log_id:
+        logs = load_json(LOGS_FILE)
+        latest_log = next((l for l in logs if l["id"] == log_id), None)
+    return jsonify({"running": is_running, "log": latest_log})
+
+
+if __name__ == "__main__":
+    ensure_data_files()
+
+    def run_flask():
+        app.run(host="127.0.0.1", port=5000, debug=False)
+
+    flask_thread = threading.Thread(target=run_flask, daemon=True)
+    flask_thread.start()
+
+    icon_image = Image.new("RGB", (32, 32), "#2563eb")
+    draw = ImageDraw.Draw(icon_image)
+    draw.text((8, 4), "D", fill="white")
+
+    def on_open():
+        webbrowser.open("http://localhost:5000")
+
+    def on_exit():
+        os._exit(0)
+
+    tray_icon = pystray.Icon(
+        "gamedailytask",
+        icon_image,
+        "GameDailyTask",
+        menu=pystray.Menu(
+            pystray.MenuItem("打开面板", on_open, default=True),
+            pystray.MenuItem("退出", on_exit),
+        ),
+    )
+
+    webbrowser.open("http://localhost:5000")
+    tray_icon.run()
