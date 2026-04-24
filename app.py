@@ -8,8 +8,6 @@ from datetime import datetime
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
-import pystray
-from PIL import Image, ImageDraw
 from flask import Flask, jsonify, render_template, request, send_from_directory
 
 app = Flask(__name__)
@@ -485,6 +483,11 @@ if __name__ == "__main__":
     flask_thread = threading.Thread(target=run_flask, daemon=True)
     flask_thread.start()
 
+    webbrowser.open("http://localhost:5000")
+
+    import pystray
+    from PIL import Image, ImageDraw
+
     if os.path.exists(APP_ICON_FILE):
         icon_image = Image.open(APP_ICON_FILE).convert("RGBA")
     else:
@@ -510,5 +513,4 @@ if __name__ == "__main__":
         ),
     )
 
-    webbrowser.open("http://localhost:5000")
     tray_icon.run()
