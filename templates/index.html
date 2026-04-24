@@ -563,44 +563,57 @@
             display: none;
             position: absolute;
             right: 0;
-            top: calc(100% + 8px);
-            width: 196px;
-            padding: 10px;
+            bottom: calc(100% + 8px);
+            width: 312px;
+            padding: 14px;
             background: #ffffff;
             border: 1px solid #d9e2ec;
-            border-radius: 10px;
-            box-shadow: 0 16px 40px rgba(45, 55, 72, 0.18);
+            border-radius: 12px;
+            box-shadow: 0 18px 44px rgba(45, 55, 72, 0.18);
             z-index: 140;
         }
         .time-picker.open .time-picker-popover {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
+            gap: 12px;
+        }
+        .time-picker-group {
+            display: grid;
+            gap: 7px;
+        }
+        .time-picker-title {
+            color: #718096;
+            font-size: 12px;
+            font-weight: 700;
         }
         .time-picker-column {
             display: grid;
-            gap: 4px;
-            max-height: 176px;
-            overflow-y: auto;
-            padding-right: 2px;
+            gap: 5px;
+        }
+        .time-picker-hours {
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+        }
+        .time-picker-minutes {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
         }
         .time-picker-option {
-            height: 32px;
+            height: 30px;
             border: none;
             border-radius: 7px;
-            background: transparent;
+            background: #f8fafc;
             color: #4a5568;
             font-family: "Cascadia Code", "Consolas", monospace;
             font-size: 14px;
             cursor: pointer;
+            transition: background 0.2s, color 0.2s, box-shadow 0.2s;
         }
         .time-picker-option:hover {
-            background: #f1f5f9;
+            background: #edf2f7;
         }
         .time-picker-option.active {
-            background: #ebf4ff;
+            background: #ffffff;
             color: #4c51bf;
             font-weight: 700;
+            box-shadow: inset 0 0 0 2px #667eea;
         }
         .schedule-segmented {
             height: 42px;
@@ -1277,11 +1290,17 @@ function renderTimePicker(prefix) {
     const minutes = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'));
 
     popover.innerHTML = `
-        <div class="time-picker-column">
-            ${hours.map(hour => `<button type="button" class="time-picker-option ${hour === selectedHour ? 'active' : ''}" onclick="chooseTimePart('${prefix}', 'hour', '${hour}', event)">${hour}</button>`).join('')}
+        <div class="time-picker-group">
+            <div class="time-picker-title">小时</div>
+            <div class="time-picker-column time-picker-hours">
+                ${hours.map(hour => `<button type="button" class="time-picker-option ${hour === selectedHour ? 'active' : ''}" onclick="chooseTimePart('${prefix}', 'hour', '${hour}', event)">${hour}</button>`).join('')}
+            </div>
         </div>
-        <div class="time-picker-column">
-            ${minutes.map(minute => `<button type="button" class="time-picker-option ${minute === selectedMinute ? 'active' : ''}" onclick="chooseTimePart('${prefix}', 'minute', '${minute}', event)">${minute}</button>`).join('')}
+        <div class="time-picker-group">
+            <div class="time-picker-title">分钟</div>
+            <div class="time-picker-column time-picker-minutes">
+                ${minutes.map(minute => `<button type="button" class="time-picker-option ${minute === selectedMinute ? 'active' : ''}" onclick="chooseTimePart('${prefix}', 'minute', '${minute}', event)">${minute}</button>`).join('')}
+            </div>
         </div>
     `;
 }
