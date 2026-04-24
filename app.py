@@ -6,6 +6,8 @@ import uuid
 import webbrowser
 from datetime import datetime
 
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.cron import CronTrigger
 import pystray
 from PIL import Image, ImageDraw
 from flask import Flask, jsonify, render_template, request, send_from_directory
@@ -22,6 +24,16 @@ LOGS_FILE = os.path.join(DATA_DIR, "logs.json")
 
 running_tasks = {}
 running_lock = threading.Lock()
+scheduler = BackgroundScheduler()
+scheduler_lock = threading.Lock()
+
+DEFAULT_SCHEDULE = {
+    "enabled": False,
+    "mode": "daily",
+    "time": "09:00",
+    "weekdays": [],
+}
+WEEKDAY_CODES = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
 DEFAULT_TASKS = [
     {
@@ -59,6 +71,112 @@ def load_json(path):
 def save_json(path, data):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
+
+
+def normalize_schedule(schedule):
+    if not isinstance(schedule, dict):
+        schedule = {}
+
+    normalized = DEFAULT_SCHEDULE.copy()
+    normalized.update({k: schedule.get(k, normalized[k]) for k in normalized})
+    normalized["enabled"] = bool(normalized.get("enabled"))
+    normalized["mode"] = normalized.get("mode") if normalized.get("mode") in {"daily", "weekly"} else "daily"
+
+    time_value = str(normalized.get("time") or "09:00").strip()
+    try:
+        hour, minute = [int(part) for part in time_value.split(":", 1)]
+        if not (0 <= hour <= 23 and 0 <= minute <= 59):
+            raise ValueError
+        normalized["time"] = f"{hour:02d}:{minute:02d}"
+    except Exception:
+        normalized["time"] = DEFAULT_SCHEDULE["time"]
+
+    weekdays = normalized.get("weekdays") or []
+    if not isinstance(weekdays, list):
+        weekdays = []
+    normalized["weekdays"] = [day for day in weekdays if day in WEEKDAY_CODES]
+    return normalized
+
+
+def normalize_task(task):
+    task["schedule"] = normalize_schedule(task.get("schedule"))
+    return task
+
+
+def migrate_tasks():
+    tasks = [normalize_task(task) for task in load_json(TASKS_FILE)]
+    save_json(TASKS_FILE, tasks)
+    return tasks
+
+
+def repair_interrupted_logs():
+    logs = load_json(LOGS_FILE)
+    changed = False
+    now = datetime.now().isoformat()
+    for log in logs:
+        if log.get("status") == "running" and not log.get("end_time"):
+            log["status"] = "interrupted"
+            log["end_time"] = now
+            log["output"] = (log.get("output") or "") + "\n程序重启，任务状态已标记为中断。"
+            changed = True
+    if changed:
+        save_json(LOGS_FILE, logs)
+
+
+def build_schedule_trigger(schedule):
+    schedule = normalize_schedule(schedule)
+    if not schedule["enabled"]:
+        return None
+
+    hour, minute = [int(part) for part in schedule["time"].split(":")]
+    if schedule["mode"] == "weekly":
+        weekdays = schedule["weekdays"] or WEEKDAY_CODES
+        return CronTrigger(day_of_week=",".join(weekdays), hour=hour, minute=minute)
+
+    return CronTrigger(hour=hour, minute=minute)
+
+
+def schedule_job_id(task_id):
+    return f"taskorbit_{task_id}"
+
+
+def configure_task_schedule(task):
+    schedule = normalize_schedule(task.get("schedule"))
+    job_id = schedule_job_id(task["id"])
+
+    with scheduler_lock:
+        if scheduler.get_job(job_id):
+            scheduler.remove_job(job_id)
+
+        trigger = build_schedule_trigger(schedule)
+        if trigger:
+            scheduler.add_job(
+                run_scheduled_task,
+                trigger,
+                args=[task["id"]],
+                id=job_id,
+                replace_existing=True,
+                coalesce=True,
+                max_instances=1,
+                misfire_grace_time=300,
+            )
+
+
+def configure_scheduler():
+    tasks = migrate_tasks()
+    with scheduler_lock:
+        scheduler.remove_all_jobs()
+    for task in tasks:
+        configure_task_schedule(task)
+    if not scheduler.running:
+        scheduler.start()
+
+
+def get_next_run_time(task_id):
+    job = scheduler.get_job(schedule_job_id(task_id))
+    if not job or not job.next_run_time:
+        return None
+    return job.next_run_time.isoformat()
 
 
 def infer_command_cwd(command):
@@ -194,6 +312,27 @@ def run_task_thread(task_id, task_name, command):
         running_tasks.pop(task_id, None)
 
 
+def start_task(task):
+    with running_lock:
+        if task["id"] in running_tasks:
+            return False
+
+    thread = threading.Thread(
+        target=run_task_thread, args=(task["id"], task["name"], task["command"])
+    )
+    thread.daemon = True
+    thread.start()
+    return True
+
+
+def run_scheduled_task(task_id):
+    tasks = load_json(TASKS_FILE)
+    task = next((normalize_task(t) for t in tasks if t["id"] == task_id), None)
+    if not task or not task["schedule"]["enabled"]:
+        return
+    start_task(task)
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -206,20 +345,22 @@ def assets(filename):
 
 @app.route("/api/tasks", methods=["GET"])
 def get_tasks():
-    tasks = load_json(TASKS_FILE)
+    tasks = [normalize_task(task) for task in load_json(TASKS_FILE)]
     with running_lock:
         running_ids = set(running_tasks.keys())
     for task in tasks:
         task["running"] = task["id"] in running_ids
+        task["next_run_time"] = get_next_run_time(task["id"])
     return jsonify(tasks)
 
 
 @app.route("/api/tasks", methods=["POST"])
 def add_task():
-    data = request.json
+    data = request.json or {}
     name = data.get("name", "").strip()
     command = data.get("command", "").strip()
     task_type = data.get("type", "custom")
+    schedule = normalize_schedule(data.get("schedule"))
 
     if not name or not command:
         return jsonify({"error": "名称和命令不能为空"}), 400
@@ -231,9 +372,11 @@ def add_task():
         "command": command,
         "type": task_type,
         "created_at": datetime.now().strftime("%Y-%m-%d"),
+        "schedule": schedule,
     }
     tasks.append(new_task)
     save_json(TASKS_FILE, tasks)
+    configure_task_schedule(new_task)
     return jsonify(new_task), 201
 
 
@@ -242,6 +385,10 @@ def delete_task(task_id):
     tasks = load_json(TASKS_FILE)
     tasks = [t for t in tasks if t["id"] != task_id]
     save_json(TASKS_FILE, tasks)
+    with scheduler_lock:
+        job = scheduler.get_job(schedule_job_id(task_id))
+        if job:
+            scheduler.remove_job(schedule_job_id(task_id))
     return jsonify({"ok": True})
 
 
@@ -255,6 +402,7 @@ def update_task(task_id):
     data = request.json or {}
     name = data.get("name", "").strip()
     command = data.get("command", "").strip()
+    schedule = normalize_schedule(data.get("schedule"))
 
     if not name or not command:
         return jsonify({"error": "名称和命令不能为空"}), 400
@@ -266,7 +414,9 @@ def update_task(task_id):
 
     task["name"] = name
     task["command"] = command
+    task["schedule"] = schedule
     save_json(TASKS_FILE, tasks)
+    configure_task_schedule(task)
     return jsonify(task)
 
 
@@ -282,11 +432,7 @@ def run_task(task_id):
     if not task:
         return jsonify({"error": "任务不存在"}), 404
 
-    thread = threading.Thread(
-        target=run_task_thread, args=(task_id, task["name"], task["command"])
-    )
-    thread.daemon = True
-    thread.start()
+    start_task(task)
     return jsonify({"ok": True, "message": f"任务 {task['name']} 已开始运行"})
 
 
@@ -330,6 +476,8 @@ def get_task_status(task_id):
 
 if __name__ == "__main__":
     ensure_data_files()
+    repair_interrupted_logs()
+    configure_scheduler()
 
     def run_flask():
         app.run(host="127.0.0.1", port=5000, debug=False)
@@ -348,6 +496,8 @@ if __name__ == "__main__":
         webbrowser.open("http://localhost:5000")
 
     def on_exit():
+        if scheduler.running:
+            scheduler.shutdown(wait=False)
         os._exit(0)
 
     tray_icon = pystray.Icon(

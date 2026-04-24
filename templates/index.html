@@ -103,6 +103,18 @@
             font-family: "Cascadia Code", "Consolas", monospace;
             border: 1px solid #edf2f7;
         }
+        .task-schedule {
+            font-size: 12px;
+            color: #4a5568;
+            margin: -4px 0 12px;
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .task-schedule span:last-child {
+            color: #718096;
+            text-align: right;
+        }
         .task-actions {
             display: flex;
             gap: 8px;
@@ -268,6 +280,7 @@
         .cal-dot.timeout { background: #dd6b20; }
         .cal-dot.error { background: #c53030; }
         .cal-dot.stopped { background: #718096; }
+        .cal-dot.interrupted { background: #805ad5; }
 
         /* 日志面板 */
         .log-panel {
@@ -344,6 +357,7 @@
         .log-status.timeout { background: #dd6b20; }
         .log-status.error { background: #c53030; }
         .log-status.stopped { background: #718096; }
+        .log-status.interrupted { background: #805ad5; }
         .log-name { font-weight: 600; min-width: 100px; color: #2d3748; }
         .log-time { color: #a0aec0; }
         .log-duration { color: #a0aec0; margin-left: auto; }
@@ -400,6 +414,37 @@
         .form-group input:focus, .form-group select:focus {
             border-color: #667eea;
             box-shadow: 0 0 0 3px rgba(102,126,234,0.15);
+        }
+        .checkbox-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #4a5568;
+            font-size: 14px;
+        }
+        .checkbox-row input {
+            width: auto;
+        }
+        .weekday-row {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 6px;
+        }
+        .weekday-row label {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 7px 0;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            background: #f7fafc;
+            font-size: 12px;
+            color: #4a5568;
+            cursor: pointer;
+        }
+        .weekday-row input {
+            width: auto;
         }
         .modal-actions {
             display: flex;
@@ -619,6 +664,35 @@
                     <option value="custom">自定义命令</option>
                 </select>
             </div>
+            <div class="form-group">
+                <label class="checkbox-row">
+                    <input type="checkbox" id="taskScheduleEnabled">
+                    启用定时执行
+                </label>
+            </div>
+            <div class="form-group">
+                <label>定时模式</label>
+                <select id="taskScheduleMode" onchange="syncScheduleMode('task')">
+                    <option value="daily">每天</option>
+                    <option value="weekly">每周</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>运行时间</label>
+                <input type="time" id="taskScheduleTime" value="09:00">
+            </div>
+            <div class="form-group" id="taskWeekdaysGroup" style="display:none">
+                <label>运行星期</label>
+                <div class="weekday-row">
+                    <label><input type="checkbox" name="taskWeekday" value="mon">一</label>
+                    <label><input type="checkbox" name="taskWeekday" value="tue">二</label>
+                    <label><input type="checkbox" name="taskWeekday" value="wed">三</label>
+                    <label><input type="checkbox" name="taskWeekday" value="thu">四</label>
+                    <label><input type="checkbox" name="taskWeekday" value="fri">五</label>
+                    <label><input type="checkbox" name="taskWeekday" value="sat">六</label>
+                    <label><input type="checkbox" name="taskWeekday" value="sun">日</label>
+                </div>
+            </div>
             <div class="modal-actions">
                 <button class="btn-cancel" onclick="hideAddModal()">取消</button>
                 <button class="btn-confirm" onclick="addTask()">添加</button>
@@ -651,6 +725,29 @@
             <div class="detail-editor">
                 <div class="detail-label">执行命令</div>
                 <textarea class="detail-command-input" id="detailCommand" aria-label="执行命令"></textarea>
+            </div>
+            <div class="detail-editor" style="margin-top: 18px;">
+                <div class="detail-label">定时执行</div>
+                <label class="checkbox-row">
+                    <input type="checkbox" id="detailScheduleEnabled">
+                    启用定时执行
+                </label>
+                <select id="detailScheduleMode" onchange="syncScheduleMode('detail')">
+                    <option value="daily">每天</option>
+                    <option value="weekly">每周</option>
+                </select>
+                <input type="time" id="detailScheduleTime" value="09:00">
+                <div id="detailWeekdaysGroup" style="display:none">
+                    <div class="weekday-row">
+                        <label><input type="checkbox" name="detailWeekday" value="mon">一</label>
+                        <label><input type="checkbox" name="detailWeekday" value="tue">二</label>
+                        <label><input type="checkbox" name="detailWeekday" value="wed">三</label>
+                        <label><input type="checkbox" name="detailWeekday" value="thu">四</label>
+                        <label><input type="checkbox" name="detailWeekday" value="fri">五</label>
+                        <label><input type="checkbox" name="detailWeekday" value="sat">六</label>
+                        <label><input type="checkbox" name="detailWeekday" value="sun">日</label>
+                    </div>
+                </div>
             </div>
             <div class="detail-actions">
                 <button class="btn-danger" onclick="deleteSelectedTask()">删除任务</button>
@@ -837,6 +934,10 @@ async function loadTasks() {
                 <span class="task-type">${typeLabel(t.type)}</span>
             </div>
             <div class="task-command">${esc(t.command)}</div>
+            <div class="task-schedule">
+                <span>${scheduleLabel(t.schedule)}</span>
+                <span>${nextRunLabel(t.next_run_time)}</span>
+            </div>
             <div class="task-actions">
                 <button class="btn-run ${t.running ? 'running' : ''}"
                         onclick="toggleTask('${t.id}')">
@@ -850,6 +951,57 @@ async function loadTasks() {
 
 function typeLabel(type) {
     return { python: 'Python', executable: 'EXE', custom: '自定义' }[type] || type;
+}
+
+const WEEKDAY_TEXT = { mon:'一', tue:'二', wed:'三', thu:'四', fri:'五', sat:'六', sun:'日' };
+
+function defaultSchedule() {
+    return { enabled: false, mode: 'daily', time: '09:00', weekdays: [] };
+}
+
+function scheduleLabel(schedule) {
+    const s = { ...defaultSchedule(), ...(schedule || {}) };
+    if (!s.enabled) return '未启用定时';
+    if (s.mode === 'weekly') {
+        const days = (s.weekdays && s.weekdays.length ? s.weekdays : Object.keys(WEEKDAY_TEXT))
+            .map(d => WEEKDAY_TEXT[d])
+            .filter(Boolean)
+            .join('');
+        return `每周${days} ${s.time}`;
+    }
+    return `每天 ${s.time}`;
+}
+
+function nextRunLabel(nextRunTime) {
+    if (!nextRunTime) return '';
+    const date = new Date(nextRunTime);
+    if (Number.isNaN(date.getTime())) return '';
+    return `下次 ${date.toLocaleString('zh-CN', { hour12: false })}`;
+}
+
+function readSchedule(prefix) {
+    return {
+        enabled: document.getElementById(`${prefix}ScheduleEnabled`).checked,
+        mode: document.getElementById(`${prefix}ScheduleMode`).value,
+        time: document.getElementById(`${prefix}ScheduleTime`).value || '09:00',
+        weekdays: [...document.querySelectorAll(`input[name="${prefix}Weekday"]:checked`)].map(el => el.value),
+    };
+}
+
+function writeSchedule(prefix, schedule) {
+    const s = { ...defaultSchedule(), ...(schedule || {}) };
+    document.getElementById(`${prefix}ScheduleEnabled`).checked = !!s.enabled;
+    document.getElementById(`${prefix}ScheduleMode`).value = s.mode || 'daily';
+    document.getElementById(`${prefix}ScheduleTime`).value = s.time || '09:00';
+    document.querySelectorAll(`input[name="${prefix}Weekday"]`).forEach(el => {
+        el.checked = (s.weekdays || []).includes(el.value);
+    });
+    syncScheduleMode(prefix);
+}
+
+function syncScheduleMode(prefix) {
+    const mode = document.getElementById(`${prefix}ScheduleMode`).value;
+    document.getElementById(`${prefix}WeekdaysGroup`).style.display = mode === 'weekly' ? '' : 'none';
 }
 
 function esc(s) {
@@ -918,6 +1070,7 @@ function showTaskDetails(id) {
     document.getElementById('detailType').textContent = typeLabel(task.type);
     document.getElementById('detailCreated').textContent = task.created_at || '-';
     document.getElementById('detailCommand').value = task.command;
+    writeSchedule('detail', task.schedule);
 
     const status = document.getElementById('detailStatus');
     status.textContent = task.running ? '运行中' : '空闲';
@@ -948,6 +1101,7 @@ async function saveSelectedTask() {
 
     const name = document.getElementById('detailName').value.trim();
     const command = document.getElementById('detailCommand').value.trim();
+    const schedule = readSchedule('detail');
     if (!name || !command) {
         alert('请填写任务名称和执行命令');
         return;
@@ -955,7 +1109,7 @@ async function saveSelectedTask() {
 
     const result = await api(`/api/tasks/${task.id}`, {
         method: 'PUT',
-        body: JSON.stringify({ name, command }),
+        body: JSON.stringify({ name, command, schedule }),
     });
     if (result.error) {
         alert(result.error);
@@ -970,25 +1124,28 @@ async function saveSelectedTask() {
 
 function showAddModal() {
     document.getElementById('addModal').classList.add('show');
+    writeSchedule('task', defaultSchedule());
     document.getElementById('taskName').focus();
 }
 function hideAddModal() {
     document.getElementById('addModal').classList.remove('show');
     document.getElementById('taskName').value = '';
     document.getElementById('taskCommand').value = '';
+    writeSchedule('task', defaultSchedule());
 }
 
 async function addTask() {
     const name = document.getElementById('taskName').value.trim();
     const command = document.getElementById('taskCommand').value.trim();
     const type = document.getElementById('taskType').value;
+    const schedule = readSchedule('task');
     if (!name || !command) {
         alert('请填写任务名称和执行命令');
         return;
     }
     await api('/api/tasks', {
         method: 'POST',
-        body: JSON.stringify({ name, command, type }),
+        body: JSON.stringify({ name, command, type, schedule }),
     });
     hideAddModal();
     loadTasks();
@@ -1110,8 +1267,8 @@ function renderDayLogs() {
         } else {
             duration = '运行中...';
         }
-        const statusText = { success:'成功', failed:'失败', running:'运行中', timeout:'超时', error:'出错', stopped:'已停止' }[l.status] || l.status;
-        const statusColor = { success:'#38a169', running:'#d69e2e', stopped:'#718096', timeout:'#dd6b20' }[l.status] || '#e53e3e';
+        const statusText = { success:'成功', failed:'失败', running:'运行中', timeout:'超时', error:'出错', stopped:'已停止', interrupted:'已中断' }[l.status] || l.status;
+        const statusColor = { success:'#38a169', running:'#d69e2e', stopped:'#718096', timeout:'#dd6b20', interrupted:'#805ad5' }[l.status] || '#e53e3e';
         return `
             <div class="log-item" style="cursor:pointer" onclick="showOutput('${esc(l.task_name)}', \`${btoa(encodeURIComponent(l.output || '无输出'))}\`)">
                 <div class="log-status ${l.status}"></div>

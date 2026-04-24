@@ -4,13 +4,25 @@
     "name": "米游社签到",
     "command": "python \"D:\\programs\\MihoyoBBSTools-master\\main.py\"",
     "type": "python",
-    "created_at": "2026-04-24"
+    "created_at": "2026-04-24",
+    "schedule": {
+      "enabled": false,
+      "mode": "daily",
+      "time": "09:00",
+      "weekdays": []
+    }
   },
   {
     "id": "task_maa",
     "name": "MAA 自动化",
     "command": "\"D:\\Games\\MAA-v5.23.1-win-x64\\MAA.exe\"",
     "type": "executable",
-    "created_at": "2026-04-24"
+    "created_at": "2026-04-24",
+    "schedule": {
+      "enabled": false,
+      "mode": "daily",
+      "time": "09:00",
+      "weekdays": []
+    }
   }
 ]
