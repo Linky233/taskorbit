@@ -4,7 +4,7 @@ import subprocess
 import threading
 import uuid
 import webbrowser
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -19,6 +19,7 @@ APP_ICON_FILE = os.path.join(ASSETS_DIR, "taskorbit-icon.png")
 DATA_DIR = os.path.join(BASE_DIR, "data")
 TASKS_FILE = os.path.join(DATA_DIR, "tasks.json")
 LOGS_FILE = os.path.join(DATA_DIR, "logs.json")
+DAY_ROLLOVER_HOUR = 4
 
 running_tasks = {}
 running_lock = threading.Lock()
@@ -69,6 +70,15 @@ def load_json(path):
 def save_json(path, data):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
+
+
+def business_date(moment=None):
+    moment = moment or datetime.now()
+    return (moment - timedelta(hours=DAY_ROLLOVER_HOUR)).date()
+
+
+def business_date_str(moment=None):
+    return business_date(moment).strftime("%Y-%m-%d")
 
 
 def normalize_schedule(schedule):
@@ -139,7 +149,7 @@ def schedule_matches_date(schedule, target_date=None):
     if not schedule["enabled"]:
         return False
 
-    target_date = target_date or datetime.now().date()
+    target_date = target_date or business_date()
     if schedule["mode"] != "weekly":
         return True
 
@@ -149,7 +159,7 @@ def schedule_matches_date(schedule, target_date=None):
 
 
 def task_has_success_today(task_id, target_date=None):
-    target_date = target_date or datetime.now().date()
+    target_date = target_date or business_date()
     date_str = target_date.strftime("%Y-%m-%d")
     logs = load_json(LOGS_FILE)
     return any(
@@ -161,7 +171,7 @@ def task_has_success_today(task_id, target_date=None):
 
 
 def task_should_run_today(task, target_date=None):
-    target_date = target_date or datetime.now().date()
+    target_date = target_date or business_date()
     schedule = normalize_schedule(task.get("schedule"))
     return (
         schedule_matches_date(schedule, target_date)
@@ -266,7 +276,7 @@ def run_task_thread(task_id, task_name, command):
         "id": str(uuid.uuid4()),
         "task_id": task_id,
         "task_name": task_name,
-        "date": start_time.strftime("%Y-%m-%d"),
+        "date": business_date_str(start_time),
         "start_time": start_time.isoformat(),
         "end_time": None,
         "status": "running",

@@ -505,6 +505,103 @@
             border-color: #667eea;
             box-shadow: 0 0 0 3px rgba(102,126,234,0.12);
         }
+        .time-picker {
+            position: relative;
+        }
+        .time-picker-button {
+            width: 100%;
+            height: 42px;
+            padding: 0 12px;
+            background: #ffffff;
+            border: 1px solid #d9e2ec;
+            border-radius: 8px;
+            color: #2d3748;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .time-picker-button:hover,
+        .time-picker.open .time-picker-button {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102,126,234,0.12);
+        }
+        .time-picker-value {
+            font-family: "Cascadia Code", "Consolas", monospace;
+            letter-spacing: 0;
+        }
+        .time-picker-icon {
+            width: 18px;
+            height: 18px;
+            border: 2px solid #718096;
+            border-radius: 50%;
+            position: relative;
+            flex-shrink: 0;
+        }
+        .time-picker-icon::before,
+        .time-picker-icon::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 2px;
+            border-radius: 2px;
+            background: #718096;
+            transform-origin: bottom center;
+        }
+        .time-picker-icon::before {
+            height: 5px;
+            transform: translate(-50%, -100%);
+        }
+        .time-picker-icon::after {
+            height: 6px;
+            transform: translate(-50%, -100%) rotate(90deg);
+        }
+        .time-picker-popover {
+            display: none;
+            position: absolute;
+            right: 0;
+            top: calc(100% + 8px);
+            width: 196px;
+            padding: 10px;
+            background: #ffffff;
+            border: 1px solid #d9e2ec;
+            border-radius: 10px;
+            box-shadow: 0 16px 40px rgba(45, 55, 72, 0.18);
+            z-index: 140;
+        }
+        .time-picker.open .time-picker-popover {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .time-picker-column {
+            display: grid;
+            gap: 4px;
+            max-height: 176px;
+            overflow-y: auto;
+            padding-right: 2px;
+        }
+        .time-picker-option {
+            height: 32px;
+            border: none;
+            border-radius: 7px;
+            background: transparent;
+            color: #4a5568;
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .time-picker-option:hover {
+            background: #f1f5f9;
+        }
+        .time-picker-option.active {
+            background: #ebf4ff;
+            color: #4c51bf;
+            font-weight: 700;
+        }
         .schedule-segmented {
             height: 42px;
             padding: 3px;
@@ -800,8 +897,15 @@
                         </div>
                     </div>
                     <div class="schedule-field">
-                        <label for="taskScheduleTime">运行时间</label>
-                        <input type="time" id="taskScheduleTime" value="09:00">
+                        <label>运行时间</label>
+                        <input type="hidden" id="taskScheduleTime" value="09:00">
+                        <div class="time-picker" id="taskTimePicker">
+                            <button type="button" class="time-picker-button" onclick="toggleTimePicker('task', event)">
+                                <span class="time-picker-value" id="taskScheduleTimeLabel">09:00</span>
+                                <span class="time-picker-icon" aria-hidden="true"></span>
+                            </button>
+                            <div class="time-picker-popover" id="taskTimePickerPopover"></div>
+                        </div>
                     </div>
                 </div>
                 <div class="schedule-weekdays" id="taskWeekdaysGroup" style="display:none">
@@ -869,8 +973,15 @@
                         </div>
                     </div>
                     <div class="schedule-field">
-                        <label for="detailScheduleTime">运行时间</label>
-                        <input type="time" id="detailScheduleTime" value="09:00">
+                        <label>运行时间</label>
+                        <input type="hidden" id="detailScheduleTime" value="09:00">
+                        <div class="time-picker" id="detailTimePicker">
+                            <button type="button" class="time-picker-button" onclick="toggleTimePicker('detail', event)">
+                                <span class="time-picker-value" id="detailScheduleTimeLabel">09:00</span>
+                                <span class="time-picker-icon" aria-hidden="true"></span>
+                            </button>
+                            <div class="time-picker-popover" id="detailTimePickerPopover"></div>
+                        </div>
                     </div>
                 </div>
                 <div class="schedule-weekdays" id="detailWeekdaysGroup" style="display:none">
@@ -920,8 +1031,9 @@ const SIDEBAR_EDGE_HITBOX = 14;
 const LOG_PANEL_DEFAULT_HEIGHT = 260;
 const LOG_PANEL_MIN_HEIGHT = 180;
 const CALENDAR_MIN_HEIGHT = 220;
+const DAY_ROLLOVER_HOUR = 4;
 
-const today = new Date();
+const today = businessDate();
 currentYear = today.getFullYear();
 currentMonth = today.getMonth();
 selectedDate = formatDate(today);
@@ -930,6 +1042,12 @@ const TASK_COLORS = ['#667eea', '#38a169', '#e53e3e', '#d69e2e', '#805ad5', '#31
 
 function formatDate(d) {
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function businessDate(d = new Date()) {
+    const shifted = new Date(d);
+    shifted.setHours(shifted.getHours() - DAY_ROLLOVER_HOUR);
+    return shifted;
 }
 
 function getMonthStr() {
@@ -1129,10 +1247,64 @@ function writeSchedule(prefix, schedule) {
     const s = { ...defaultSchedule(), ...(schedule || {}) };
     document.getElementById(`${prefix}ScheduleEnabled`).checked = !!s.enabled;
     setScheduleMode(prefix, s.mode || 'daily');
-    document.getElementById(`${prefix}ScheduleTime`).value = s.time || '09:00';
+    setScheduleTime(prefix, s.time || '09:00');
     document.querySelectorAll(`input[name="${prefix}Weekday"]`).forEach(el => {
         el.checked = (s.weekdays || []).includes(el.value);
     });
+}
+
+function normalizeTimeValue(value) {
+    const match = String(value || '').match(/^(\d{1,2}):(\d{1,2})$/);
+    if (!match) return '09:00';
+    const hour = Math.min(Math.max(Number(match[1]), 0), 23);
+    const minute = Math.min(Math.max(Number(match[2]), 0), 59);
+    return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+function setScheduleTime(prefix, value) {
+    const time = normalizeTimeValue(value);
+    document.getElementById(`${prefix}ScheduleTime`).value = time;
+    document.getElementById(`${prefix}ScheduleTimeLabel`).textContent = time;
+    renderTimePicker(prefix);
+}
+
+function renderTimePicker(prefix) {
+    const popover = document.getElementById(`${prefix}TimePickerPopover`);
+    if (!popover) return;
+
+    const [selectedHour, selectedMinute] = normalizeTimeValue(document.getElementById(`${prefix}ScheduleTime`).value).split(':');
+    const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+    const minutes = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'));
+
+    popover.innerHTML = `
+        <div class="time-picker-column">
+            ${hours.map(hour => `<button type="button" class="time-picker-option ${hour === selectedHour ? 'active' : ''}" onclick="chooseTimePart('${prefix}', 'hour', '${hour}', event)">${hour}</button>`).join('')}
+        </div>
+        <div class="time-picker-column">
+            ${minutes.map(minute => `<button type="button" class="time-picker-option ${minute === selectedMinute ? 'active' : ''}" onclick="chooseTimePart('${prefix}', 'minute', '${minute}', event)">${minute}</button>`).join('')}
+        </div>
+    `;
+}
+
+function chooseTimePart(prefix, part, value, event) {
+    event.stopPropagation();
+    const [hour, minute] = normalizeTimeValue(document.getElementById(`${prefix}ScheduleTime`).value).split(':');
+    setScheduleTime(prefix, part === 'hour' ? `${value}:${minute}` : `${hour}:${value}`);
+}
+
+function closeTimePickers() {
+    document.querySelectorAll('.time-picker.open').forEach(el => el.classList.remove('open'));
+}
+
+function toggleTimePicker(prefix, event) {
+    event.stopPropagation();
+    const picker = document.getElementById(`${prefix}TimePicker`);
+    const shouldOpen = !picker.classList.contains('open');
+    closeTimePickers();
+    if (shouldOpen) {
+        renderTimePicker(prefix);
+        picker.classList.add('open');
+    }
 }
 
 function setScheduleMode(prefix, mode) {
@@ -1308,7 +1480,7 @@ function renderCalendar() {
     const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
     const daysInPrev = new Date(currentYear, currentMonth, 0).getDate();
 
-    const todayStr = formatDate(new Date());
+    const todayStr = formatDate(businessDate());
     const logMap = {};
     currentLogs.forEach(l => {
         if (!logMap[l.date]) logMap[l.date] = [];
@@ -1370,7 +1542,7 @@ function changeMonth(delta) {
 }
 
 function goToday() {
-    const t = new Date();
+    const t = businessDate();
     currentYear = t.getFullYear();
     currentMonth = t.getMonth();
     selectedDate = formatDate(t);
@@ -1437,13 +1609,21 @@ function hideOutputModal() {
 // 点击弹窗外部关闭
 document.querySelectorAll('.modal-overlay').forEach(el => {
     el.addEventListener('click', e => {
+        closeTimePickers();
         if (e.target === el) el.classList.remove('show');
     });
+});
+
+document.addEventListener('click', closeTimePickers);
+
+document.querySelectorAll('.time-picker').forEach(el => {
+    el.addEventListener('click', e => e.stopPropagation());
 });
 
 // ESC 关闭弹窗
 document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
+        closeTimePickers();
         document.querySelectorAll('.modal-overlay.show').forEach(el => el.classList.remove('show'));
     }
 });
