@@ -415,39 +415,69 @@
             border-color: #667eea;
             box-shadow: 0 0 0 3px rgba(102,126,234,0.15);
         }
-        .schedule-panel {
-            margin-top: 18px;
-            padding: 16px;
-            border: 1px solid #e2e8f0;
-            border-radius: 10px;
-            background: #f8fafc;
+        .schedule-section {
+            margin-top: 22px;
+            padding-top: 20px;
+            border-top: 1px solid #edf2f7;
             display: grid;
             gap: 14px;
         }
-        .schedule-panel-title {
+        .schedule-head {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
         }
-        .schedule-toggle {
+        .schedule-title {
+            color: #a0aec0;
+            font-size: 14px;
+            font-weight: 700;
+        }
+        .schedule-switch {
+            position: relative;
             display: inline-flex;
             align-items: center;
-            gap: 10px;
+            gap: 9px;
             color: #2d3748;
             font-size: 14px;
-            font-weight: 600;
+            font-weight: 700;
             cursor: pointer;
             user-select: none;
         }
-        .schedule-toggle input {
+        .schedule-switch input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+        }
+        .switch-track {
+            width: 38px;
+            height: 22px;
+            border-radius: 999px;
+            background: #d9e2ec;
+            position: relative;
+            transition: background 0.2s;
+        }
+        .switch-track::after {
+            content: "";
+            position: absolute;
             width: 18px;
             height: 18px;
-            accent-color: #667eea;
+            top: 2px;
+            left: 2px;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.18);
+            transition: transform 0.2s;
+        }
+        .schedule-switch input:checked + .switch-track {
+            background: #667eea;
+        }
+        .schedule-switch input:checked + .switch-track::after {
+            transform: translateX(16px);
         }
         .schedule-grid {
             display: grid;
-            grid-template-columns: 1fr 1fr;
+            grid-template-columns: minmax(0, 1fr) 156px;
             gap: 12px;
         }
         .schedule-field {
@@ -460,7 +490,6 @@
             color: #718096;
             font-weight: 600;
         }
-        .schedule-field select,
         .schedule-field input {
             width: 100%;
             height: 42px;
@@ -472,10 +501,33 @@
             font-size: 14px;
             outline: none;
         }
-        .schedule-field select:focus,
         .schedule-field input:focus {
             border-color: #667eea;
             box-shadow: 0 0 0 3px rgba(102,126,234,0.12);
+        }
+        .schedule-segmented {
+            height: 42px;
+            padding: 3px;
+            border-radius: 8px;
+            background: #edf2f7;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 3px;
+        }
+        .schedule-segmented button {
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: #718096;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+        }
+        .schedule-segmented button.active {
+            background: #ffffff;
+            color: #4c51bf;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
         }
         .schedule-weekdays {
             display: grid;
@@ -729,20 +781,23 @@
                     <option value="custom">自定义命令</option>
                 </select>
             </div>
-            <div class="schedule-panel">
-                <div class="schedule-panel-title">
-                    <label class="schedule-toggle">
+            <div class="schedule-section">
+                <div class="schedule-head">
+                    <div class="schedule-title">定时执行</div>
+                    <label class="schedule-switch">
                         <input type="checkbox" id="taskScheduleEnabled">
-                        <span>启用定时执行</span>
+                        <span class="switch-track"></span>
+                        <span>启用</span>
                     </label>
                 </div>
                 <div class="schedule-grid">
                     <div class="schedule-field">
-                        <label for="taskScheduleMode">定时模式</label>
-                        <select id="taskScheduleMode" onchange="syncScheduleMode('task')">
-                            <option value="daily">每天</option>
-                            <option value="weekly">每周</option>
-                        </select>
+                        <label>定时模式</label>
+                        <input type="hidden" id="taskScheduleMode" value="daily">
+                        <div class="schedule-segmented">
+                            <button type="button" data-schedule-prefix="task" data-mode="daily" onclick="setScheduleMode('task', 'daily')">每天</button>
+                            <button type="button" data-schedule-prefix="task" data-mode="weekly" onclick="setScheduleMode('task', 'weekly')">每周</button>
+                        </div>
                     </div>
                     <div class="schedule-field">
                         <label for="taskScheduleTime">运行时间</label>
@@ -795,21 +850,23 @@
                 <div class="detail-label">执行命令</div>
                 <textarea class="detail-command-input" id="detailCommand" aria-label="执行命令"></textarea>
             </div>
-            <div class="schedule-panel">
-                <div class="schedule-panel-title">
-                    <div class="detail-label">定时执行</div>
-                    <label class="schedule-toggle">
+            <div class="schedule-section">
+                <div class="schedule-head">
+                    <div class="schedule-title">定时执行</div>
+                    <label class="schedule-switch">
                         <input type="checkbox" id="detailScheduleEnabled">
+                        <span class="switch-track"></span>
                         <span>启用</span>
                     </label>
                 </div>
                 <div class="schedule-grid">
                     <div class="schedule-field">
-                        <label for="detailScheduleMode">定时模式</label>
-                        <select id="detailScheduleMode" onchange="syncScheduleMode('detail')">
-                            <option value="daily">每天</option>
-                            <option value="weekly">每周</option>
-                        </select>
+                        <label>定时模式</label>
+                        <input type="hidden" id="detailScheduleMode" value="daily">
+                        <div class="schedule-segmented">
+                            <button type="button" data-schedule-prefix="detail" data-mode="daily" onclick="setScheduleMode('detail', 'daily')">每天</button>
+                            <button type="button" data-schedule-prefix="detail" data-mode="weekly" onclick="setScheduleMode('detail', 'weekly')">每周</button>
+                        </div>
                     </div>
                     <div class="schedule-field">
                         <label for="detailScheduleTime">运行时间</label>
@@ -1071,16 +1128,23 @@ function readSchedule(prefix) {
 function writeSchedule(prefix, schedule) {
     const s = { ...defaultSchedule(), ...(schedule || {}) };
     document.getElementById(`${prefix}ScheduleEnabled`).checked = !!s.enabled;
-    document.getElementById(`${prefix}ScheduleMode`).value = s.mode || 'daily';
+    setScheduleMode(prefix, s.mode || 'daily');
     document.getElementById(`${prefix}ScheduleTime`).value = s.time || '09:00';
     document.querySelectorAll(`input[name="${prefix}Weekday"]`).forEach(el => {
         el.checked = (s.weekdays || []).includes(el.value);
     });
+}
+
+function setScheduleMode(prefix, mode) {
+    document.getElementById(`${prefix}ScheduleMode`).value = mode;
     syncScheduleMode(prefix);
 }
 
 function syncScheduleMode(prefix) {
     const mode = document.getElementById(`${prefix}ScheduleMode`).value;
+    document.querySelectorAll(`[data-schedule-prefix="${prefix}"]`).forEach(button => {
+        button.classList.toggle('active', button.dataset.mode === mode);
+    });
     document.getElementById(`${prefix}WeekdaysGroup`).style.display = mode === 'weekly' ? 'grid' : 'none';
 }
 
