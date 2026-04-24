@@ -134,6 +134,41 @@ def build_schedule_trigger(schedule):
     return CronTrigger(hour=hour, minute=minute)
 
 
+def schedule_matches_date(schedule, target_date=None):
+    schedule = normalize_schedule(schedule)
+    if not schedule["enabled"]:
+        return False
+
+    target_date = target_date or datetime.now().date()
+    if schedule["mode"] != "weekly":
+        return True
+
+    weekday = WEEKDAY_CODES[target_date.weekday()]
+    weekdays = schedule["weekdays"] or WEEKDAY_CODES
+    return weekday in weekdays
+
+
+def task_has_success_today(task_id, target_date=None):
+    target_date = target_date or datetime.now().date()
+    date_str = target_date.strftime("%Y-%m-%d")
+    logs = load_json(LOGS_FILE)
+    return any(
+        log.get("task_id") == task_id
+        and log.get("date") == date_str
+        and log.get("status") == "success"
+        for log in logs
+    )
+
+
+def task_should_run_today(task, target_date=None):
+    target_date = target_date or datetime.now().date()
+    schedule = normalize_schedule(task.get("schedule"))
+    return (
+        schedule_matches_date(schedule, target_date)
+        and not task_has_success_today(task["id"], target_date)
+    )
+
+
 def schedule_job_id(task_id):
     return f"taskorbit_{task_id}"
 
@@ -168,6 +203,13 @@ def configure_scheduler():
         configure_task_schedule(task)
     if not scheduler.running:
         scheduler.start()
+
+
+def run_startup_catch_up():
+    tasks = [normalize_task(task) for task in load_json(TASKS_FILE)]
+    for task in tasks:
+        if task_should_run_today(task):
+            start_task(task)
 
 
 def get_next_run_time(task_id):
@@ -326,7 +368,7 @@ def start_task(task):
 def run_scheduled_task(task_id):
     tasks = load_json(TASKS_FILE)
     task = next((normalize_task(t) for t in tasks if t["id"] == task_id), None)
-    if not task or not task["schedule"]["enabled"]:
+    if not task or not task_should_run_today(task):
         return
     start_task(task)
 
@@ -476,6 +518,7 @@ if __name__ == "__main__":
     ensure_data_files()
     repair_interrupted_logs()
     configure_scheduler()
+    run_startup_catch_up()
 
     def run_flask():
         app.run(host="127.0.0.1", port=5000, debug=False)
