@@ -415,36 +415,101 @@
             border-color: #667eea;
             box-shadow: 0 0 0 3px rgba(102,126,234,0.15);
         }
-        .checkbox-row {
+        .schedule-panel {
+            margin-top: 18px;
+            padding: 16px;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            background: #f8fafc;
+            display: grid;
+            gap: 14px;
+        }
+        .schedule-panel-title {
             display: flex;
             align-items: center;
-            gap: 8px;
-            color: #4a5568;
-            font-size: 14px;
+            justify-content: space-between;
+            gap: 12px;
         }
-        .checkbox-row input {
-            width: auto;
+        .schedule-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            color: #2d3748;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            user-select: none;
+        }
+        .schedule-toggle input {
+            width: 18px;
+            height: 18px;
+            accent-color: #667eea;
+        }
+        .schedule-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .schedule-field {
+            display: grid;
+            gap: 6px;
+        }
+        .schedule-field label,
+        .schedule-weekdays-label {
+            font-size: 12px;
+            color: #718096;
+            font-weight: 600;
+        }
+        .schedule-field select,
+        .schedule-field input {
+            width: 100%;
+            height: 42px;
+            padding: 0 12px;
+            background: #ffffff;
+            border: 1px solid #d9e2ec;
+            border-radius: 8px;
+            color: #2d3748;
+            font-size: 14px;
+            outline: none;
+        }
+        .schedule-field select:focus,
+        .schedule-field input:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102,126,234,0.12);
+        }
+        .schedule-weekdays {
+            display: grid;
+            gap: 8px;
         }
         .weekday-row {
             display: grid;
-            grid-template-columns: repeat(7, 1fr);
+            grid-template-columns: repeat(7, minmax(0, 1fr));
             gap: 6px;
         }
         .weekday-row label {
+            position: relative;
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 4px;
-            padding: 7px 0;
-            border: 1px solid #e2e8f0;
+            min-height: 34px;
+            border: 1px solid #d9e2ec;
             border-radius: 8px;
-            background: #f7fafc;
-            font-size: 12px;
+            background: #ffffff;
             color: #4a5568;
+            font-size: 13px;
+            font-weight: 600;
             cursor: pointer;
+            transition: background 0.2s, border-color 0.2s, color 0.2s;
+        }
+        .weekday-row label:has(input:checked) {
+            background: #ebf4ff;
+            border-color: #667eea;
+            color: #4c51bf;
         }
         .weekday-row input {
-            width: auto;
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
         }
         .modal-actions {
             display: flex;
@@ -664,33 +729,37 @@
                     <option value="custom">自定义命令</option>
                 </select>
             </div>
-            <div class="form-group">
-                <label class="checkbox-row">
-                    <input type="checkbox" id="taskScheduleEnabled">
-                    启用定时执行
-                </label>
-            </div>
-            <div class="form-group">
-                <label>定时模式</label>
-                <select id="taskScheduleMode" onchange="syncScheduleMode('task')">
-                    <option value="daily">每天</option>
-                    <option value="weekly">每周</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label>运行时间</label>
-                <input type="time" id="taskScheduleTime" value="09:00">
-            </div>
-            <div class="form-group" id="taskWeekdaysGroup" style="display:none">
-                <label>运行星期</label>
-                <div class="weekday-row">
-                    <label><input type="checkbox" name="taskWeekday" value="mon">一</label>
-                    <label><input type="checkbox" name="taskWeekday" value="tue">二</label>
-                    <label><input type="checkbox" name="taskWeekday" value="wed">三</label>
-                    <label><input type="checkbox" name="taskWeekday" value="thu">四</label>
-                    <label><input type="checkbox" name="taskWeekday" value="fri">五</label>
-                    <label><input type="checkbox" name="taskWeekday" value="sat">六</label>
-                    <label><input type="checkbox" name="taskWeekday" value="sun">日</label>
+            <div class="schedule-panel">
+                <div class="schedule-panel-title">
+                    <label class="schedule-toggle">
+                        <input type="checkbox" id="taskScheduleEnabled">
+                        <span>启用定时执行</span>
+                    </label>
+                </div>
+                <div class="schedule-grid">
+                    <div class="schedule-field">
+                        <label for="taskScheduleMode">定时模式</label>
+                        <select id="taskScheduleMode" onchange="syncScheduleMode('task')">
+                            <option value="daily">每天</option>
+                            <option value="weekly">每周</option>
+                        </select>
+                    </div>
+                    <div class="schedule-field">
+                        <label for="taskScheduleTime">运行时间</label>
+                        <input type="time" id="taskScheduleTime" value="09:00">
+                    </div>
+                </div>
+                <div class="schedule-weekdays" id="taskWeekdaysGroup" style="display:none">
+                    <div class="schedule-weekdays-label">运行星期</div>
+                    <div class="weekday-row">
+                        <label><input type="checkbox" name="taskWeekday" value="mon">一</label>
+                        <label><input type="checkbox" name="taskWeekday" value="tue">二</label>
+                        <label><input type="checkbox" name="taskWeekday" value="wed">三</label>
+                        <label><input type="checkbox" name="taskWeekday" value="thu">四</label>
+                        <label><input type="checkbox" name="taskWeekday" value="fri">五</label>
+                        <label><input type="checkbox" name="taskWeekday" value="sat">六</label>
+                        <label><input type="checkbox" name="taskWeekday" value="sun">日</label>
+                    </div>
                 </div>
             </div>
             <div class="modal-actions">
@@ -726,18 +795,29 @@
                 <div class="detail-label">执行命令</div>
                 <textarea class="detail-command-input" id="detailCommand" aria-label="执行命令"></textarea>
             </div>
-            <div class="detail-editor" style="margin-top: 18px;">
-                <div class="detail-label">定时执行</div>
-                <label class="checkbox-row">
-                    <input type="checkbox" id="detailScheduleEnabled">
-                    启用定时执行
-                </label>
-                <select id="detailScheduleMode" onchange="syncScheduleMode('detail')">
-                    <option value="daily">每天</option>
-                    <option value="weekly">每周</option>
-                </select>
-                <input type="time" id="detailScheduleTime" value="09:00">
-                <div id="detailWeekdaysGroup" style="display:none">
+            <div class="schedule-panel">
+                <div class="schedule-panel-title">
+                    <div class="detail-label">定时执行</div>
+                    <label class="schedule-toggle">
+                        <input type="checkbox" id="detailScheduleEnabled">
+                        <span>启用</span>
+                    </label>
+                </div>
+                <div class="schedule-grid">
+                    <div class="schedule-field">
+                        <label for="detailScheduleMode">定时模式</label>
+                        <select id="detailScheduleMode" onchange="syncScheduleMode('detail')">
+                            <option value="daily">每天</option>
+                            <option value="weekly">每周</option>
+                        </select>
+                    </div>
+                    <div class="schedule-field">
+                        <label for="detailScheduleTime">运行时间</label>
+                        <input type="time" id="detailScheduleTime" value="09:00">
+                    </div>
+                </div>
+                <div class="schedule-weekdays" id="detailWeekdaysGroup" style="display:none">
+                    <div class="schedule-weekdays-label">运行星期</div>
                     <div class="weekday-row">
                         <label><input type="checkbox" name="detailWeekday" value="mon">一</label>
                         <label><input type="checkbox" name="detailWeekday" value="tue">二</label>
@@ -1001,7 +1081,7 @@ function writeSchedule(prefix, schedule) {
 
 function syncScheduleMode(prefix) {
     const mode = document.getElementById(`${prefix}ScheduleMode`).value;
-    document.getElementById(`${prefix}WeekdaysGroup`).style.display = mode === 'weekly' ? '' : 'none';
+    document.getElementById(`${prefix}WeekdaysGroup`).style.display = mode === 'weekly' ? 'grid' : 'none';
 }
 
 function esc(s) {
