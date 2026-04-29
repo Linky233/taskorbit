@@ -6,1655 +6,1214 @@
     <title>TaskOrbit</title>
     <link rel="icon" type="image/png" href="/assets/taskorbit-icon.png">
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
+            height: 100vh;
+            display: grid;
+            grid-template-columns: 320px minmax(0, 1fr);
+            background: #f1f5f9;
+            color: #253044;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
-            background: #f0f4f8;
-            color: #2d3748;
-            height: 100vh;
-            display: flex;
-        }
-
-        /* 左侧面板 */
-        .sidebar {
-            width: 340px;
-            min-width: 340px;
-            background: #ffffff;
-            border-right: 1px solid #e2e8f0;
-            display: flex;
-            flex-direction: column;
-            flex-shrink: 0;
-            height: 100vh;
-            position: relative;
-            box-shadow: 2px 0 8px rgba(0,0,0,0.04);
-        }
-        .sidebar.resizing {
-            user-select: none;
-        }
-        .sidebar-header {
-            padding: 20px;
-            border-bottom: 1px solid #e2e8f0;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        }
-        .sidebar-header h2 {
-            font-size: 18px;
-            color: #ffffff;
-        }
-        .btn-add {
-            background: rgba(255,255,255,0.9);
-            color: #667eea;
-            border: none;
-            padding: 6px 14px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 13px;
-            font-weight: 600;
-            transition: background 0.2s;
-        }
-        .btn-add:hover { background: #ffffff; }
-
-        .task-list {
-            flex: 1;
-            overflow-y: auto;
-            padding: 14px;
-            background: #f7f8fc;
-        }
-        .task-card {
-            background: #ffffff;
-            border-radius: 12px;
-            padding: 16px;
-            margin-bottom: 12px;
-            border: 1px solid #e2e8f0;
-            transition: border-color 0.2s, box-shadow 0.2s;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-        }
-        .task-card:hover { border-color: #667eea; box-shadow: 0 4px 12px rgba(102,126,234,0.15); }
-        .task-card-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 6px;
-        }
-        .task-name {
-            font-weight: 700;
-            font-size: 15px;
-            color: #1a202c;
-        }
-        .task-type {
-            font-size: 11px;
-            padding: 3px 10px;
-            border-radius: 10px;
-            background: #ebf4ff;
-            color: #3182ce;
-            font-weight: 500;
-        }
-        .task-command {
-            font-size: 12px;
-            color: #718096;
-            background: #f7fafc;
-            padding: 6px 8px;
-            border-radius: 6px;
-            margin-bottom: 12px;
-            word-break: break-all;
-            line-height: 1.5;
-            font-family: "Cascadia Code", "Consolas", monospace;
-            border: 1px solid #edf2f7;
-        }
-        .task-schedule {
-            font-size: 12px;
-            color: #4a5568;
-            margin: -4px 0 12px;
-            display: flex;
-            justify-content: space-between;
-            gap: 8px;
-        }
-        .task-schedule span:last-child {
-            color: #718096;
-            text-align: right;
-        }
-        .task-actions {
-            display: flex;
-            gap: 8px;
-        }
-        .btn-run {
-            flex: 1;
-            padding: 9px 0;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 14px;
-            font-weight: 600;
-            background: #48bb78;
-            color: #ffffff;
-            transition: background 0.2s;
-        }
-        .btn-run:hover { background: #38a169; }
-        .btn-run.running {
-            background: #e53e3e;
-            color: #ffffff;
-            cursor: pointer;
-        }
-        .btn-run.running:hover { background: #c53030; }
-        .btn-run:disabled { opacity: 0.6; cursor: not-allowed; }
-        .btn-more {
-            width: 42px;
-            height: 37px;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 22px;
-            line-height: 1;
-            font-weight: 700;
-            background: #edf2f7;
-            color: #4a5568;
-            transition: background 0.2s, color 0.2s;
-        }
-        .btn-more:hover {
-            background: #e2e8f0;
-            color: #2d3748;
-        }
-
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.7; }
-        }
-
-        /* 右侧主区域 */
-        .main {
-            flex: 1;
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-            height: 100vh;
-            overflow: hidden;
-        }
-        .main-header {
-            padding: 20px 28px;
-            border-bottom: 1px solid #e2e8f0;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: #ffffff;
-        }
-        .month-nav {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-        }
-        .month-nav button {
-            background: #edf2f7;
-            border: 1px solid #e2e8f0;
-            color: #4a5568;
-            width: 34px;
-            height: 34px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 16px;
-            transition: background 0.2s;
-        }
-        .month-nav button:hover { background: #e2e8f0; }
-        .month-title {
-            font-size: 20px;
-            font-weight: 600;
-            min-width: 160px;
-            text-align: center;
-            color: #2d3748;
-        }
-        .btn-today {
-            background: #ebf4ff;
-            border: 1px solid #bee3f8;
-            color: #3182ce;
-            padding: 6px 14px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 13px;
-            font-weight: 500;
-        }
-        .btn-today:hover { background: #bee3f8; }
-
-        /* 日历 */
-        .calendar {
-            flex: 1;
-            min-height: 0;
-            padding: 16px 28px;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-        .cal-weekdays {
-            display: grid;
-            grid-template-columns: repeat(7, 1fr);
-            gap: 4px;
-            margin-bottom: 8px;
-        }
-        .cal-weekday {
-            text-align: center;
-            font-size: 13px;
-            color: #a0aec0;
-            padding: 6px;
-            font-weight: 600;
-        }
-        .cal-days {
-            display: grid;
-            grid-template-columns: repeat(7, 1fr);
-            gap: 4px;
-            flex: 1;
-        }
-        .cal-day {
-            background: #ffffff;
-            border-radius: 8px;
-            padding: 8px;
-            min-height: 70px;
-            cursor: pointer;
-            border: 1px solid #edf2f7;
-            transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
-            position: relative;
-        }
-        .cal-day:hover { border-color: #cbd5e0; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
-        .cal-day.today { border-color: #667eea; background: #f0f0ff; }
-        .cal-day.other-month { opacity: 0.35; }
-        .cal-day.selected { background: #ebf4ff; border-color: #3182ce; }
-        .cal-day-number {
-            font-size: 13px;
-            font-weight: 600;
-            margin-bottom: 4px;
-            color: #4a5568;
-        }
-        .cal-day.today .cal-day-number { color: #667eea; }
-        .cal-dots {
-            display: flex;
-            gap: 3px;
-            flex-wrap: wrap;
-        }
-        .cal-dot {
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-        }
-        .cal-dot.success { background: #38a169; }
-        .cal-dot.failed { background: #e53e3e; }
-        .cal-dot.running { background: #ecc94b; }
-        .cal-dot.timeout { background: #dd6b20; }
-        .cal-dot.error { background: #c53030; }
-        .cal-dot.stopped { background: #718096; }
-        .cal-dot.interrupted { background: #805ad5; }
-
-        /* 日志面板 */
-        .log-panel {
-            height: 260px;
-            min-height: 180px;
-            flex-shrink: 0;
-            background: #ffffff;
-            display: flex;
-            flex-direction: column;
-            border-top: 1px solid #e2e8f0;
-        }
-        .log-panel-resizer {
-            height: 18px;
-            flex-shrink: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: row-resize;
-            background: #ffffff;
-            touch-action: none;
-            user-select: none;
-        }
-        .log-panel-resizer::before {
-            content: "";
-            width: 52px;
-            height: 4px;
-            border-radius: 999px;
-            background: #cbd5e0;
-            transition: background 0.2s;
-        }
-        .log-panel-resizer:hover::before,
-        .log-panel.dragging .log-panel-resizer::before {
-            background: #a0aec0;
-        }
-        .log-panel-body {
-            flex: 1;
-            min-height: 0;
-            display: flex;
-            flex-direction: column;
-            padding: 12px 28px 16px;
-        }
-        .log-panel-header {
-            flex-shrink: 0;
-            font-size: 15px;
-            font-weight: 600;
-            margin-bottom: 12px;
-            color: #667eea;
-        }
-        #logList {
-            flex: 1;
-            min-height: 0;
-            overflow-y: auto;
-        }
-        .log-item {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 8px 12px;
-            background: #f7fafc;
-            border-radius: 8px;
-            margin-bottom: 6px;
-            font-size: 13px;
-            border: 1px solid #edf2f7;
-        }
-        .log-status {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            flex-shrink: 0;
-        }
-        .log-status.success { background: #38a169; }
-        .log-status.failed { background: #e53e3e; }
-        .log-status.running { background: #ecc94b; }
-        .log-status.timeout { background: #dd6b20; }
-        .log-status.error { background: #c53030; }
-        .log-status.stopped { background: #718096; }
-        .log-status.interrupted { background: #805ad5; }
-        .log-name { font-weight: 600; min-width: 100px; color: #2d3748; }
-        .log-time { color: #a0aec0; }
-        .log-duration { color: #a0aec0; margin-left: auto; }
-        .log-empty {
-            color: #a0aec0;
-            text-align: center;
-            padding: 20px;
-            font-size: 14px;
-        }
-
-        /* 弹窗 */
-        .modal-overlay {
-            display: none;
-            position: fixed;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(0,0,0,0.3);
-            backdrop-filter: blur(4px);
-            z-index: 100;
-            justify-content: center;
-            align-items: center;
-        }
-        .modal-overlay.show { display: flex; }
-        .modal {
-            background: #ffffff;
-            border-radius: 14px;
-            padding: 28px;
-            width: 420px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
-        }
-        .modal h3 {
-            margin-bottom: 20px;
-            font-size: 18px;
-            color: #667eea;
-        }
-        .form-group {
-            margin-bottom: 16px;
-        }
-        .form-group label {
-            display: block;
-            margin-bottom: 6px;
-            font-size: 13px;
-            color: #718096;
-        }
-        .form-group input, .form-group select {
-            width: 100%;
-            padding: 10px 12px;
-            background: #f7fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            color: #2d3748;
-            font-size: 14px;
-            outline: none;
-        }
-        .form-group input:focus, .form-group select:focus {
-            border-color: #667eea;
-            box-shadow: 0 0 0 3px rgba(102,126,234,0.15);
-        }
-        .schedule-section {
-            margin-top: 22px;
-            padding-top: 20px;
-            border-top: 1px solid #edf2f7;
-            display: grid;
-            gap: 14px;
-        }
-        .schedule-head {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-        }
-        .schedule-title {
-            color: #a0aec0;
-            font-size: 14px;
-            font-weight: 700;
-        }
-        .schedule-switch {
-            position: relative;
-            display: inline-flex;
-            align-items: center;
-            gap: 9px;
-            color: #2d3748;
-            font-size: 14px;
-            font-weight: 700;
-            cursor: pointer;
-            user-select: none;
-        }
-        .schedule-switch input {
-            position: absolute;
-            opacity: 0;
-            pointer-events: none;
-        }
-        .switch-track {
-            width: 38px;
-            height: 22px;
-            border-radius: 999px;
-            background: #d9e2ec;
-            position: relative;
-            transition: background 0.2s;
-        }
-        .switch-track::after {
-            content: "";
-            position: absolute;
-            width: 18px;
-            height: 18px;
-            top: 2px;
-            left: 2px;
-            border-radius: 50%;
-            background: #ffffff;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.18);
-            transition: transform 0.2s;
-        }
-        .schedule-switch input:checked + .switch-track {
-            background: #667eea;
-        }
-        .schedule-switch input:checked + .switch-track::after {
-            transform: translateX(16px);
-        }
-        .schedule-grid {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) 156px;
-            gap: 12px;
-        }
-        .schedule-field {
-            display: grid;
-            gap: 6px;
-        }
-        .schedule-field label,
-        .schedule-weekdays-label {
-            font-size: 12px;
-            color: #718096;
-            font-weight: 600;
-        }
-        .schedule-field input {
-            width: 100%;
-            height: 42px;
-            padding: 0 12px;
-            background: #ffffff;
-            border: 1px solid #d9e2ec;
-            border-radius: 8px;
-            color: #2d3748;
-            font-size: 14px;
-            outline: none;
-        }
-        .schedule-field input:focus {
-            border-color: #667eea;
-            box-shadow: 0 0 0 3px rgba(102,126,234,0.12);
-        }
-        .time-picker {
-            position: relative;
-        }
-        .time-picker-button {
-            width: 100%;
-            height: 42px;
-            padding: 0 12px;
-            background: #ffffff;
-            border: 1px solid #d9e2ec;
-            border-radius: 8px;
-            color: #2d3748;
-            font-size: 14px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            cursor: pointer;
-            transition: border-color 0.2s, box-shadow 0.2s;
-        }
-        .time-picker-button:hover,
-        .time-picker.open .time-picker-button {
-            border-color: #667eea;
-            box-shadow: 0 0 0 3px rgba(102,126,234,0.12);
-        }
-        .time-picker-value {
-            font-family: "Cascadia Code", "Consolas", monospace;
             letter-spacing: 0;
         }
-        .time-picker-icon {
-            width: 18px;
-            height: 18px;
-            border: 2px solid #718096;
-            border-radius: 50%;
-            position: relative;
-            flex-shrink: 0;
-        }
-        .time-picker-icon::before,
-        .time-picker-icon::after {
-            content: "";
-            position: absolute;
-            left: 50%;
-            top: 50%;
-            width: 2px;
-            border-radius: 2px;
-            background: #718096;
-            transform-origin: bottom center;
-        }
-        .time-picker-icon::before {
-            height: 5px;
-            transform: translate(-50%, -100%);
-        }
-        .time-picker-icon::after {
-            height: 6px;
-            transform: translate(-50%, -100%) rotate(90deg);
-        }
-        .time-picker-popover {
-            display: none;
-            position: absolute;
-            right: 0;
-            bottom: calc(100% + 8px);
-            width: 312px;
-            padding: 14px;
+        button, input, select, textarea { font: inherit; letter-spacing: 0; }
+        button { cursor: pointer; }
+        .sidebar {
+            min-width: 0;
             background: #ffffff;
-            border: 1px solid #d9e2ec;
-            border-radius: 12px;
-            box-shadow: 0 18px 44px rgba(45, 55, 72, 0.18);
-            z-index: 140;
+            border-right: 1px solid #dbe4ef;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
         }
-        .time-picker.open .time-picker-popover {
-            display: grid;
-            gap: 12px;
-        }
-        .time-picker-group {
-            display: grid;
-            gap: 7px;
-        }
-        .time-picker-title {
-            color: #718096;
-            font-size: 12px;
-            font-weight: 700;
-        }
-        .time-picker-column {
-            display: grid;
-            gap: 5px;
-        }
-        .time-picker-hours {
-            grid-template-columns: repeat(6, minmax(0, 1fr));
-        }
-        .time-picker-minutes {
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-        }
-        .time-picker-option {
-            height: 30px;
-            border: none;
-            border-radius: 7px;
-            background: #f8fafc;
-            color: #4a5568;
-            font-family: "Cascadia Code", "Consolas", monospace;
-            font-size: 14px;
-            cursor: pointer;
-            transition: background 0.2s, color 0.2s, box-shadow 0.2s;
-        }
-        .time-picker-option:hover {
-            background: #edf2f7;
-        }
-        .time-picker-option.active {
-            background: #ffffff;
-            color: #4c51bf;
-            font-weight: 700;
-            box-shadow: inset 0 0 0 2px #667eea;
-        }
-        .schedule-segmented {
-            height: 42px;
-            padding: 3px;
-            border-radius: 8px;
-            background: #edf2f7;
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 3px;
-        }
-        .schedule-segmented button {
-            border: none;
-            border-radius: 6px;
-            background: transparent;
-            color: #718096;
-            font-size: 14px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: background 0.2s, color 0.2s, box-shadow 0.2s;
-        }
-        .schedule-segmented button.active {
-            background: #ffffff;
-            color: #4c51bf;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-        }
-        .schedule-weekdays {
-            display: grid;
-            gap: 8px;
-        }
-        .weekday-row {
-            display: grid;
-            grid-template-columns: repeat(7, minmax(0, 1fr));
-            gap: 6px;
-        }
-        .weekday-row label {
-            position: relative;
+        .sidebar-header {
+            padding: 16px;
             display: flex;
             align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            border-bottom: 1px solid #e5edf5;
+        }
+        .brand { display: grid; gap: 2px; }
+        .brand h1 { font-size: 18px; color: #1d2738; }
+        .brand span { font-size: 12px; color: #738299; }
+        .icon-btn {
+            width: 36px;
+            height: 36px;
+            border: 1px solid #d7e1ee;
+            border-radius: 8px;
+            background: #f7fafd;
+            color: #40516b;
+            display: inline-flex;
+            align-items: center;
             justify-content: center;
-            min-height: 34px;
-            border: 1px solid #d9e2ec;
-            border-radius: 8px;
-            background: #ffffff;
-            color: #4a5568;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background 0.2s, border-color 0.2s, color 0.2s;
         }
-        .weekday-row label:has(input:checked) {
-            background: #ebf4ff;
-            border-color: #667eea;
-            color: #4c51bf;
-        }
-        .weekday-row input {
-            position: absolute;
-            opacity: 0;
-            pointer-events: none;
-        }
-        .modal-actions {
-            display: flex;
-            gap: 10px;
-            justify-content: flex-end;
-            margin-top: 20px;
-        }
-        .btn-cancel {
-            padding: 8px 18px;
-            border: 1px solid #e2e8f0;
-            background: transparent;
-            color: #718096;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 14px;
-        }
-        .btn-cancel:hover { background: #f7fafc; }
-        .btn-confirm {
-            padding: 8px 18px;
-            border: none;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: #ffffff;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 14px;
-            font-weight: 600;
-        }
-        .btn-confirm:hover { opacity: 0.9; }
-        .btn-danger {
-            padding: 8px 18px;
-            border: none;
-            background: #fff5f5;
-            color: #e53e3e;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 14px;
-            font-weight: 600;
-        }
-        .btn-danger:hover { background: #fed7d7; }
-        .detail-modal {
-            width: 560px;
-            padding: 30px 32px;
-        }
-        .detail-header {
-            margin-bottom: 22px;
-        }
-        .detail-name-input {
-            width: 100%;
-            border: none;
-            border-bottom: 2px solid transparent;
-            padding: 0 0 8px;
-            color: #667eea;
-            font-size: 22px;
-            line-height: 1.3;
-            font-weight: 700;
-            outline: none;
-            background: transparent;
-        }
-        .detail-name-input:focus {
-            border-bottom-color: #c3dafe;
-        }
-        .detail-meta {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 18px;
-            padding: 16px 0 18px;
-            border-top: 1px solid #edf2f7;
-            border-bottom: 1px solid #edf2f7;
-            margin-bottom: 20px;
-        }
-        .detail-row {
+        .icon-btn:hover { background: #eef4fb; }
+        .task-list {
+            flex: 1;
+            min-height: 0;
+            overflow: auto;
+            padding: 12px;
             display: grid;
             align-content: start;
             gap: 8px;
-            min-width: 0;
         }
-        .detail-label {
-            font-size: 13px;
-            color: #a0aec0;
-            font-weight: 600;
-        }
-        .detail-value {
-            color: #2d3748;
-            font-size: 14px;
-            line-height: 1.6;
-        }
-        .detail-editor {
+        .task-card {
+            background: #ffffff;
+            border: 1px solid #dfe7f1;
+            border-left: 4px solid #3b82f6;
+            border-radius: 8px;
+            padding: 10px;
             display: grid;
             gap: 8px;
         }
-        .detail-command-input {
-            width: 100%;
-            min-height: 96px;
-            resize: vertical;
-            background: #f7fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            padding: 10px 12px;
-            font-family: "Cascadia Code", "Consolas", monospace;
+        .task-card.running { border-left-color: #d97706; }
+        .task-card.failed { border-color: #fecaca; border-left-color: #dc2626; background: #fffafa; }
+        .task-card-head {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto auto;
+            gap: 8px;
+            align-items: center;
+        }
+        .task-name {
             font-size: 14px;
-            color: #4a5568;
-            line-height: 1.6;
-            outline: none;
+            font-weight: 700;
+            color: #172033;
+            overflow-wrap: anywhere;
         }
-        .detail-command-input:focus {
-            border-color: #667eea;
-            box-shadow: 0 0 0 3px rgba(102,126,234,0.12);
+        .task-type {
+            font-size: 11px;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: #e8f2ff;
+            color: #1d4ed8;
+            font-weight: 700;
         }
-        .detail-status {
+        .task-card details {
+            border-radius: 6px;
+        }
+        .task-card summary {
+            width: max-content;
+            color: #64748b;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 700;
+            list-style-position: inside;
+        }
+        .task-command {
+            margin-top: 6px;
+            font: 12px/1.45 "Cascadia Code", Consolas, monospace;
+            color: #64748b;
+            background: #f8fafc;
+            border: 1px solid #edf2f7;
+            border-radius: 6px;
+            padding: 7px;
+            max-height: 56px;
+            overflow: hidden;
+            word-break: break-all;
+        }
+        .task-meta, .latest-line {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            font-size: 12px;
+            color: #64748b;
+        }
+        .pill {
             display: inline-flex;
             align-items: center;
-            width: fit-content;
-            padding: 3px 10px;
-            border-radius: 10px;
-            font-size: 12px;
+            gap: 5px;
+            min-height: 24px;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: #f1f5f9;
+            color: #475569;
             font-weight: 600;
         }
-        .detail-status.idle {
-            background: #edf2f7;
-            color: #4a5568;
+        .pill.success { background: #dcfce7; color: #166534; }
+        .pill.failed, .pill.error, .pill.timeout { background: #fee2e2; color: #991b1b; }
+        .pill.running { background: #fef3c7; color: #92400e; }
+        .pill.pending { background: #e0f2fe; color: #075985; }
+        .task-actions { display: grid; grid-template-columns: minmax(0, 1fr) 36px; gap: 8px; }
+        .primary-btn, .ghost-btn, .danger-btn {
+            height: 36px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            font-weight: 700;
         }
-        .detail-status.running {
-            background: #fefcbf;
-            color: #744210;
+        .primary-btn { background: #2563eb; color: #ffffff; }
+        .primary-btn:hover { background: #1d4ed8; }
+        .primary-btn.stop { background: #dc2626; }
+        .task-card .primary-btn {
+            background: #eef6ff;
+            color: #1d4ed8;
+            border-color: #bfdbfe;
         }
-        .detail-actions {
+        .task-card .primary-btn:hover { background: #dbeafe; }
+        .task-card .primary-btn.stop {
+            background: #dc2626;
+            color: #ffffff;
+            border-color: #dc2626;
+        }
+        .ghost-btn { background: #ffffff; border-color: #d7e1ee; color: #334155; }
+        .ghost-btn:hover { background: #f8fafc; }
+        .danger-btn { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
+        .main {
+            min-width: 0;
+            min-height: 0;
+            display: grid;
+            grid-template-rows: auto auto minmax(0, 1fr) 320px;
+        }
+        .toolbar {
+            min-height: 64px;
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            background: #ffffff;
+            border-bottom: 1px solid #dbe4ef;
+        }
+        .toolbar-left, .toolbar-actions { display: flex; align-items: center; gap: 10px; }
+        .toolbar-actions {
+            padding: 4px;
+            border: 1px solid #dbe4ef;
+            border-radius: 10px;
+            background: #f8fbff;
+            gap: 4px;
+        }
+        .toolbar-actions .ghost-btn,
+        .toolbar-actions .primary-btn {
+            height: 32px;
+            padding: 0 12px;
+            border-radius: 7px;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+        .toolbar-actions .ghost-btn {
+            border-color: transparent;
+            background: transparent;
+            color: #475569;
+        }
+        .toolbar-actions .ghost-btn:hover { background: #eef4fb; }
+        .toolbar-actions .primary-btn {
+            padding: 0 14px;
+            background: #2563eb;
+            border-color: #2563eb;
+            box-shadow: 0 1px 2px rgba(37, 99, 235, 0.2);
+        }
+        .month-title {
+            min-width: 150px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: 800;
+        }
+        .overview {
+            padding: 10px 24px;
+            display: grid;
+            grid-template-columns: repeat(4, minmax(110px, 1fr)) auto;
+            gap: 10px;
+            background: #f8fbff;
+            border-bottom: 1px solid #dbe4ef;
+            align-items: center;
+        }
+        .stat-card {
+            min-height: 42px;
+            border: 1px solid #dfe7f1;
+            border-radius: 8px;
+            background: #ffffff;
+            padding: 8px 10px;
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .stat-label { color: #64748b; font-size: 12px; font-weight: 700; }
+        .stat-value { font-size: 20px; font-weight: 800; color: #172033; }
+        .status-legend {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 8px 10px;
+            color: #64748b;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+        .calendar {
+            min-height: 0;
+            padding: 14px 24px;
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr);
+            gap: 8px;
+            overflow: hidden;
+        }
+        .weekdays, .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+        .weekday {
+            text-align: center;
+            color: #738299;
+            font-size: 12px;
+            font-weight: 800;
+        }
+        .days { min-height: 0; }
+        .day {
+            min-height: 68px;
+            background: #ffffff;
+            border: 1px solid #dfe7f1;
+            border-radius: 8px;
+            padding: 8px;
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr);
+            align-content: stretch;
+            gap: 6px;
+        }
+        .day:hover { border-color: #93c5fd; }
+        .day.selected { background: #eff6ff; border-color: #2563eb; box-shadow: inset 0 0 0 1px #2563eb; }
+        .day.today .day-number {
+            min-width: 24px;
+            height: 24px;
+            padding: 0 7px;
+            border-radius: 999px;
+            background: #2563eb;
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .day.other { opacity: 0.38; }
+        .day-number { justify-self: end; font-size: 13px; font-weight: 800; }
+        .dots { display: flex; flex-wrap: wrap; gap: 4px; }
+        .dot { width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; }
+        .dot.success { background: #16a34a; }
+        .dot.failed, .dot.error { background: #dc2626; }
+        .dot.timeout { background: #ea580c; }
+        .dot.running { background: #d97706; }
+        .day-badges {
+            align-self: end;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            min-height: 22px;
+        }
+        .day-badge {
+            min-width: 22px;
+            height: 20px;
+            padding: 0 6px;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 800;
+            background: #e2e8f0;
+            color: #475569;
+        }
+        .day-badge.success { background: #dcfce7; color: #166534; }
+        .day-badge.failed, .day-badge.error { background: #fee2e2; color: #991b1b; }
+        .day-badge.timeout { background: #ffedd5; color: #9a3412; }
+        .day-badge.running { background: #fef3c7; color: #92400e; }
+        .log-panel {
+            min-height: 0;
+            background: #ffffff;
+            border-top: 1px solid #dbe4ef;
+            padding: 14px 24px;
+            display: grid;
+            grid-template-columns: minmax(300px, 0.75fr) minmax(440px, 1.25fr);
+            gap: 14px;
+        }
+        .panel {
+            min-height: 0;
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr);
+            gap: 10px;
+        }
+        .panel-title {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 14px;
+            color: #1d2738;
+            font-weight: 800;
+        }
+        .log-list, .live-log {
+            min-height: 0;
+            overflow: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            background: #f8fafc;
+        }
+        .log-row {
+            display: grid;
+            grid-template-columns: 10px minmax(0, 1fr) auto auto;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 10px;
+            width: 100%;
+            border: 0;
+            border-bottom: 1px solid #edf2f7;
+            background: #f8fafc;
+            text-align: left;
+            outline: none;
+            font-size: 13px;
+        }
+        .log-row:focus-visible { box-shadow: inset 0 0 0 2px #2563eb; }
+        .log-row.failed { background: #fff1f2; }
+        .log-row.running { background: #fffbeb; }
+        .log-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .log-time, .log-duration { color: #738299; font-size: 12px; }
+        .live-log {
+            padding: 10px;
+            white-space: pre-wrap;
+            word-break: break-word;
+            font: 12px/1.55 "Cascadia Code", Consolas, monospace;
+            color: #334155;
+        }
+        .empty { color: #94a3b8; padding: 16px; text-align: center; font-size: 13px; }
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            display: none;
+            place-items: center;
+            background: rgba(15, 23, 42, 0.34);
+            z-index: 30;
+        }
+        .modal-overlay.show { display: grid; }
+        .modal {
+            width: min(620px, calc(100vw - 28px));
+            max-height: calc(100vh - 32px);
+            overflow: auto;
+            background: #ffffff;
+            border-radius: 10px;
+            padding: 22px;
+            box-shadow: 0 24px 80px rgba(15, 23, 42, 0.22);
+            display: grid;
+            gap: 16px;
+        }
+        .modal h2 { font-size: 18px; color: #172033; }
+        .form-grid { display: grid; gap: 12px; }
+        .field { display: grid; gap: 6px; }
+        .field label { color: #64748b; font-size: 12px; font-weight: 800; }
+        .field input, .field select, .field textarea {
+            width: 100%;
+            min-height: 40px;
+            border: 1px solid #d7e1ee;
+            border-radius: 8px;
+            padding: 8px 10px;
+            background: #ffffff;
+            color: #253044;
+            outline: none;
+        }
+        .field textarea {
+            min-height: 92px;
+            resize: vertical;
+            font-family: "Cascadia Code", Consolas, monospace;
+        }
+        .field input:focus, .field select:focus, .field textarea:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+        .time-field { position: relative; }
+        .time-trigger {
+            width: 100%;
+            min-height: 40px;
+            border: 1px solid #d7e1ee;
+            border-radius: 8px;
+            padding: 8px 10px;
+            background: #ffffff;
+            color: #253044;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            font-weight: 500;
+        }
+        .time-trigger:hover { background: #f8fbff; }
+        .time-trigger:focus-visible {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+        .time-icon {
+            width: 22px;
+            height: 22px;
+            border: 2px solid #1d2738;
+            border-radius: 50%;
+            position: relative;
+            flex: 0 0 auto;
+        }
+        .time-icon::before,
+        .time-icon::after {
+            content: "";
+            position: absolute;
+            left: 9px;
+            bottom: 9px;
+            width: 2px;
+            border-radius: 999px;
+            background: #1d2738;
+            transform-origin: bottom center;
+        }
+        .time-icon::before { height: 7px; }
+        .time-icon::after { height: 5px; transform: rotate(90deg); }
+        .time-popover {
+            position: absolute;
+            left: 0;
+            top: calc(100% + 8px);
+            z-index: 40;
+            width: 220px;
+            padding: 10px;
+            border: 1px solid #d7e1ee;
+            border-radius: 10px;
+            background: #ffffff;
+            box-shadow: 0 16px 42px rgba(15, 23, 42, 0.16);
+            display: none;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .time-popover.above {
+            top: auto;
+            bottom: calc(100% + 8px);
+        }
+        .time-popover.show { display: grid; }
+        .time-column {
+            max-height: 220px;
+            overflow: auto;
+            padding: 4px;
+            border-radius: 8px;
+            background: #f8fafc;
+        }
+        .time-option {
+            width: 100%;
+            height: 34px;
+            border: 0;
+            border-radius: 7px;
+            background: transparent;
+            color: #253044;
+            font-weight: 700;
+        }
+        .time-option:hover { background: #e8f2ff; color: #1d4ed8; }
+        .time-option.selected {
+            background: #2563eb;
+            color: #ffffff;
+            box-shadow: 0 1px 2px rgba(37, 99, 235, 0.2);
+        }
+        .schedule-grid { display: grid; grid-template-columns: auto 120px minmax(0, 1fr); gap: 10px; align-items: end; }
+        .check-row, .weekday-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .check-row label, .weekday-row label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-height: 32px;
+            padding: 5px 9px;
+            border-radius: 8px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            font-size: 13px;
+            color: #334155;
+        }
+        .modal-actions {
             display: flex;
             justify-content: space-between;
             align-items: center;
             gap: 12px;
-            margin-top: 24px;
+            padding-top: 4px;
         }
-        .detail-action-group {
+        .modal-actions-right {
             display: flex;
-            gap: 10px;
+            justify-content: flex-end;
+            gap: 8px;
         }
-
-        /* 输出弹窗 */
-        .output-content {
-            background: #f7fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            padding: 12px;
-            max-height: 300px;
-            overflow-y: auto;
-            font-family: "Cascadia Code", "Consolas", monospace;
-            font-size: 12px;
-            white-space: pre-wrap;
-            word-break: break-all;
-            line-height: 1.6;
-            color: #4a5568;
+        .modal-actions .ghost-btn,
+        .modal-actions .primary-btn,
+        .modal-actions .danger-btn {
+            min-width: 72px;
+            height: 36px;
+            padding: 0 14px;
+            border-radius: 7px;
+            font-size: 14px;
+            white-space: nowrap;
         }
-
-        /* 滚动条 */
-        ::-webkit-scrollbar { width: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e0; border-radius: 3px; }
-        ::-webkit-scrollbar-thumb:hover { background: #a0aec0; }
+        .modal-actions .ghost-btn {
+            background: #ffffff;
+            border-color: #d7e1ee;
+            color: #475569;
+        }
+        .modal-actions .primary-btn {
+            background: #2563eb;
+            border-color: #2563eb;
+            color: #ffffff;
+            box-shadow: 0 1px 2px rgba(37, 99, 235, 0.2);
+        }
+        .modal-actions .danger-btn {
+            min-width: 64px;
+            background: transparent;
+            border-color: transparent;
+            color: #dc2626;
+            padding: 0 10px;
+            box-shadow: none;
+        }
+        .modal-actions .danger-btn:hover {
+            background: #fff1f2;
+            border-color: #fecaca;
+        }
+        @media (max-width: 980px) {
+            body { grid-template-columns: 1fr; grid-template-rows: 45vh 55vh; }
+            .main { grid-template-rows: auto auto minmax(0, 1fr) 260px; }
+            .overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .status-legend { justify-content: flex-start; }
+            .log-panel { grid-template-columns: 1fr; }
+            .schedule-grid { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
 <body>
-    <div class="sidebar">
+    <aside class="sidebar">
         <div class="sidebar-header">
-            <h2>TaskOrbit</h2>
-            <button class="btn-add" onclick="showAddModal()">+ 添加任务</button>
+            <div class="brand">
+                <h1>TaskOrbit</h1>
+                <span>游戏日常任务面板</span>
+            </div>
+            <button class="icon-btn" title="添加任务" onclick="openTaskModal()">+</button>
         </div>
         <div class="task-list" id="taskList"></div>
-    </div>
+    </aside>
 
-    <div class="main">
-        <div class="main-header">
-            <div class="month-nav">
-                <button onclick="changeMonth(-1)">&lt;</button>
-                <span class="month-title" id="monthTitle"></span>
-                <button onclick="changeMonth(1)">&gt;</button>
+    <main class="main">
+        <div class="toolbar">
+            <div class="toolbar-left">
+                <button class="icon-btn" title="上个月" onclick="changeMonth(-1)">&lt;</button>
+                <div class="month-title" id="monthTitle"></div>
+                <button class="icon-btn" title="下个月" onclick="changeMonth(1)">&gt;</button>
             </div>
-            <button class="btn-today" onclick="goToday()">今天</button>
-        </div>
-        <div class="calendar">
-            <div class="cal-weekdays">
-                <div class="cal-weekday">一</div>
-                <div class="cal-weekday">二</div>
-                <div class="cal-weekday">三</div>
-                <div class="cal-weekday">四</div>
-                <div class="cal-weekday">五</div>
-                <div class="cal-weekday">六</div>
-                <div class="cal-weekday">日</div>
-            </div>
-            <div class="cal-days" id="calDays"></div>
-        </div>
-        <div class="log-panel" id="logPanel">
-            <div class="log-panel-resizer" id="logPanelResizer" title="拖动调整运行记录高度"></div>
-            <div class="log-panel-body">
-                <div class="log-panel-header" id="logPanelHeader">选择日期查看运行记录</div>
-                <div id="logList"></div>
+            <div class="toolbar-actions">
+                <button class="ghost-btn" onclick="goToday()">今天</button>
+                <button class="ghost-btn" onclick="openSettingsModal()">通知</button>
+                <button class="primary-btn" onclick="runAllDailies()">运行全部日常</button>
             </div>
         </div>
-    </div>
+        <section class="overview" id="overview"></section>
+        <section class="calendar">
+            <div class="weekdays">
+                <div class="weekday">一</div><div class="weekday">二</div><div class="weekday">三</div>
+                <div class="weekday">四</div><div class="weekday">五</div><div class="weekday">六</div><div class="weekday">日</div>
+            </div>
+            <div class="days" id="days"></div>
+        </section>
+        <section class="log-panel">
+            <div class="panel">
+                <div class="panel-title">
+                    <span id="logPanelTitle"></span>
+                    <span id="logCount"></span>
+                </div>
+                <div class="log-list" id="logList"></div>
+            </div>
+            <div class="panel">
+                <div class="panel-title">
+                    <span>实时日志</span>
+                    <span id="liveLogTitle"></span>
+                </div>
+                <pre class="live-log" id="liveLog">暂无运行中的任务</pre>
+            </div>
+        </section>
+    </main>
 
-    <!-- 添加任务弹窗 -->
-    <div class="modal-overlay" id="addModal">
+    <div class="modal-overlay" id="taskModal">
         <div class="modal">
-            <h3>添加新任务</h3>
-            <div class="form-group">
-                <label>任务名称</label>
-                <input type="text" id="taskName" placeholder="例如：原神日常">
-            </div>
-            <div class="form-group">
-                <label>执行命令</label>
-                <input type="text" id="taskCommand" placeholder='例如：python "D:\\script.py"'>
-            </div>
-            <div class="form-group">
-                <label>任务类型</label>
-                <select id="taskType">
-                    <option value="python">Python 脚本</option>
-                    <option value="executable">可执行文件</option>
-                    <option value="custom">自定义命令</option>
-                </select>
-            </div>
-            <div class="schedule-section">
-                <div class="schedule-head">
-                    <div class="schedule-title">定时执行</div>
-                    <label class="schedule-switch">
-                        <input type="checkbox" id="taskScheduleEnabled">
-                        <span class="switch-track"></span>
-                        <span>启用</span>
-                    </label>
+            <h2 id="taskModalTitle">添加任务</h2>
+            <div class="form-grid">
+                <div class="field">
+                    <label>任务模板</label>
+                    <select id="taskTemplate" onchange="applyTemplate(this.value)"></select>
+                </div>
+                <div class="field">
+                    <label>任务名称</label>
+                    <input id="taskName" autocomplete="off">
+                </div>
+                <div class="field">
+                    <label>任务类型</label>
+                    <select id="taskType">
+                        <option value="python">Python</option>
+                        <option value="executable">EXE</option>
+                        <option value="custom">自定义</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>执行命令</label>
+                    <textarea id="taskCommand"></textarea>
                 </div>
                 <div class="schedule-grid">
-                    <div class="schedule-field">
-                        <label>定时模式</label>
-                        <input type="hidden" id="taskScheduleMode" value="daily">
-                        <div class="schedule-segmented">
-                            <button type="button" data-schedule-prefix="task" data-mode="daily" onclick="setScheduleMode('task', 'daily')">每天</button>
-                            <button type="button" data-schedule-prefix="task" data-mode="weekly" onclick="setScheduleMode('task', 'weekly')">每周</button>
+                    <div class="check-row">
+                        <label><input type="checkbox" id="scheduleEnabled"> 定时执行</label>
+                    </div>
+                    <div class="field">
+                        <label>时间</label>
+                        <div class="time-field">
+                            <input id="scheduleTime" type="hidden" value="09:00">
+                            <button class="time-trigger" type="button" onclick="toggleTimePicker(event)">
+                                <span id="scheduleTimeText">09:00</span>
+                                <span class="time-icon" aria-hidden="true"></span>
+                            </button>
+                            <div class="time-popover" id="timePopover"></div>
                         </div>
                     </div>
-                    <div class="schedule-field">
-                        <label>运行时间</label>
-                        <input type="hidden" id="taskScheduleTime" value="09:00">
-                        <div class="time-picker" id="taskTimePicker">
-                            <button type="button" class="time-picker-button" onclick="toggleTimePicker('task', event)">
-                                <span class="time-picker-value" id="taskScheduleTimeLabel">09:00</span>
-                                <span class="time-picker-icon" aria-hidden="true"></span>
-                            </button>
-                            <div class="time-picker-popover" id="taskTimePickerPopover"></div>
-                        </div>
+                    <div class="field">
+                        <label>模式</label>
+                        <select id="scheduleMode" onchange="syncWeekdays()">
+                            <option value="daily">每天</option>
+                            <option value="weekly">每周</option>
+                        </select>
                     </div>
                 </div>
-                <div class="schedule-weekdays" id="taskWeekdaysGroup" style="display:none">
-                    <div class="schedule-weekdays-label">运行星期</div>
-                    <div class="weekday-row">
-                        <label><input type="checkbox" name="taskWeekday" value="mon">一</label>
-                        <label><input type="checkbox" name="taskWeekday" value="tue">二</label>
-                        <label><input type="checkbox" name="taskWeekday" value="wed">三</label>
-                        <label><input type="checkbox" name="taskWeekday" value="thu">四</label>
-                        <label><input type="checkbox" name="taskWeekday" value="fri">五</label>
-                        <label><input type="checkbox" name="taskWeekday" value="sat">六</label>
-                        <label><input type="checkbox" name="taskWeekday" value="sun">日</label>
-                    </div>
+                <div class="weekday-row" id="weekdayRow">
+                    <label><input type="checkbox" name="weekday" value="mon"> 一</label>
+                    <label><input type="checkbox" name="weekday" value="tue"> 二</label>
+                    <label><input type="checkbox" name="weekday" value="wed"> 三</label>
+                    <label><input type="checkbox" name="weekday" value="thu"> 四</label>
+                    <label><input type="checkbox" name="weekday" value="fri"> 五</label>
+                    <label><input type="checkbox" name="weekday" value="sat"> 六</label>
+                    <label><input type="checkbox" name="weekday" value="sun"> 日</label>
                 </div>
             </div>
             <div class="modal-actions">
-                <button class="btn-cancel" onclick="hideAddModal()">取消</button>
-                <button class="btn-confirm" onclick="addTask()">添加</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- 任务详情弹窗 -->
-    <div class="modal-overlay" id="detailModal">
-        <div class="modal detail-modal">
-            <div class="detail-header">
-                <input class="detail-name-input" type="text" id="detailName" aria-label="任务名称">
-            </div>
-            <div class="detail-meta">
-                <div class="detail-row">
-                    <div class="detail-label">任务类型</div>
-                    <div class="detail-value" id="detailType"></div>
-                </div>
-                <div class="detail-row">
-                    <div class="detail-label">运行状态</div>
-                    <div class="detail-value">
-                        <span class="detail-status idle" id="detailStatus"></span>
-                    </div>
-                </div>
-                <div class="detail-row">
-                    <div class="detail-label">创建日期</div>
-                    <div class="detail-value" id="detailCreated"></div>
-                </div>
-            </div>
-            <div class="detail-editor">
-                <div class="detail-label">执行命令</div>
-                <textarea class="detail-command-input" id="detailCommand" aria-label="执行命令"></textarea>
-            </div>
-            <div class="schedule-section">
-                <div class="schedule-head">
-                    <div class="schedule-title">定时执行</div>
-                    <label class="schedule-switch">
-                        <input type="checkbox" id="detailScheduleEnabled">
-                        <span class="switch-track"></span>
-                        <span>启用</span>
-                    </label>
-                </div>
-                <div class="schedule-grid">
-                    <div class="schedule-field">
-                        <label>定时模式</label>
-                        <input type="hidden" id="detailScheduleMode" value="daily">
-                        <div class="schedule-segmented">
-                            <button type="button" data-schedule-prefix="detail" data-mode="daily" onclick="setScheduleMode('detail', 'daily')">每天</button>
-                            <button type="button" data-schedule-prefix="detail" data-mode="weekly" onclick="setScheduleMode('detail', 'weekly')">每周</button>
-                        </div>
-                    </div>
-                    <div class="schedule-field">
-                        <label>运行时间</label>
-                        <input type="hidden" id="detailScheduleTime" value="09:00">
-                        <div class="time-picker" id="detailTimePicker">
-                            <button type="button" class="time-picker-button" onclick="toggleTimePicker('detail', event)">
-                                <span class="time-picker-value" id="detailScheduleTimeLabel">09:00</span>
-                                <span class="time-picker-icon" aria-hidden="true"></span>
-                            </button>
-                            <div class="time-picker-popover" id="detailTimePickerPopover"></div>
-                        </div>
-                    </div>
-                </div>
-                <div class="schedule-weekdays" id="detailWeekdaysGroup" style="display:none">
-                    <div class="schedule-weekdays-label">运行星期</div>
-                    <div class="weekday-row">
-                        <label><input type="checkbox" name="detailWeekday" value="mon">一</label>
-                        <label><input type="checkbox" name="detailWeekday" value="tue">二</label>
-                        <label><input type="checkbox" name="detailWeekday" value="wed">三</label>
-                        <label><input type="checkbox" name="detailWeekday" value="thu">四</label>
-                        <label><input type="checkbox" name="detailWeekday" value="fri">五</label>
-                        <label><input type="checkbox" name="detailWeekday" value="sat">六</label>
-                        <label><input type="checkbox" name="detailWeekday" value="sun">日</label>
-                    </div>
-                </div>
-            </div>
-            <div class="detail-actions">
-                <button class="btn-danger" onclick="deleteSelectedTask()">删除任务</button>
-                <div class="detail-action-group">
-                    <button class="btn-cancel" onclick="hideDetailModal()">关闭</button>
-                    <button class="btn-confirm" onclick="saveSelectedTask()">保存修改</button>
+                <button class="danger-btn" id="deleteTaskBtn" onclick="deleteCurrentTask()">删除</button>
+                <div class="modal-actions-right">
+                    <button class="ghost-btn" onclick="closeModal('taskModal')">取消</button>
+                    <button class="primary-btn" onclick="saveTask()">保存</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- 输出详情弹窗 -->
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal">
+            <h2>通知设置</h2>
+            <div class="form-grid">
+                <div class="field">
+                    <label>Bark 地址</label>
+                    <input id="barkUrl" placeholder="https://api.day.app/你的Key">
+                </div>
+                <div class="check-row">
+                    <label><input type="checkbox" id="windowsNotifications"> Windows 通知</label>
+                    <label><input type="checkbox" id="notifySuccess"> 成功时通知</label>
+                    <label><input type="checkbox" id="notifyFailure"> 失败时通知</label>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <span></span>
+                <div class="modal-actions-right">
+                    <button class="ghost-btn" onclick="closeModal('settingsModal')">取消</button>
+                    <button class="primary-btn" onclick="saveSettings()">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="modal-overlay" id="outputModal">
-        <div class="modal" style="width: 560px;">
-            <h3 id="outputTitle">运行输出</h3>
-            <div class="output-content" id="outputContent"></div>
+        <div class="modal">
+            <h2 id="outputTitle">运行输出</h2>
+            <pre class="live-log" id="outputContent" style="height: 48vh"></pre>
             <div class="modal-actions">
-                <button class="btn-cancel" onclick="hideOutputModal()">关闭</button>
+                <span></span>
+                <button class="ghost-btn" onclick="closeModal('outputModal')">关闭</button>
             </div>
         </div>
     </div>
 
 <script>
-let currentYear, currentMonth, selectedDate;
-let currentLogs = [];
-let currentTasks = [];
-let selectedTaskId = null;
-let taskPolls = {};
-const SIDEBAR_DEFAULT_WIDTH = 340;
-const SIDEBAR_MIN_WIDTH = 280;
-const MAIN_MIN_WIDTH = 760;
-const SIDEBAR_EDGE_HITBOX = 14;
-const LOG_PANEL_DEFAULT_HEIGHT = 260;
-const LOG_PANEL_MIN_HEIGHT = 180;
-const CALENDAR_MIN_HEIGHT = 220;
 const DAY_ROLLOVER_HOUR = 4;
+const STATUS_TEXT = {
+    success: '成功',
+    failed: '失败',
+    error: '出错',
+    timeout: '超时',
+    running: '运行中',
+    stopped: '已停止',
+    interrupted: '已中断',
+    pending: '待运行',
+};
+const TYPE_TEXT = { python: 'Python', executable: 'EXE', custom: '自定义' };
+const WEEKDAY_TEXT = { mon: '一', tue: '二', wed: '三', thu: '四', fri: '五', sat: '六', sun: '日' };
+const TASK_COLORS = ['#2563eb', '#16a34a', '#dc2626', '#d97706', '#7c3aed', '#0891b2', '#ea580c'];
+const STATUS_BADGE_TEXT = { success: '成', running: '运', failed: '败', error: '错', timeout: '超', stopped: '停', interrupted: '断' };
+const STATUS_ORDER = ['running', 'failed', 'error', 'timeout', 'success', 'stopped', 'interrupted'];
+
+let currentTasks = [];
+let currentLogs = [];
+let currentTemplates = [];
+let currentSettings = {};
+let selectedTaskId = null;
+let liveTaskId = null;
+let taskPolls = {};
 
 const today = businessDate();
-currentYear = today.getFullYear();
-currentMonth = today.getMonth();
-selectedDate = formatDate(today);
-
-const TASK_COLORS = ['#667eea', '#38a169', '#e53e3e', '#d69e2e', '#805ad5', '#319795', '#dd6b20', '#3182ce'];
-
-function formatDate(d) {
-    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-}
+let currentYear = today.getFullYear();
+let currentMonth = today.getMonth();
+let selectedDate = formatDate(today);
 
 function businessDate(d = new Date()) {
     const shifted = new Date(d);
     shifted.setHours(shifted.getHours() - DAY_ROLLOVER_HOUR);
     return shifted;
 }
-
-function getMonthStr() {
-    return `${currentYear}-${String(currentMonth+1).padStart(2,'0')}`;
+function formatDate(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
-
+function monthStr() {
+    return `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
+}
 async function api(url, options = {}) {
     const res = await fetch(url, {
         headers: { 'Content-Type': 'application/json' },
         ...options,
     });
-    return res.json();
+    const data = await res.json();
+    return res.ok ? data : { error: data.error || '请求失败' };
+}
+function esc(value) {
+    const node = document.createElement('div');
+    node.textContent = value ?? '';
+    return node.innerHTML;
+}
+function closeModal(id) {
+    document.getElementById(id).classList.remove('show');
 }
 
-function applySidebarWidth(width) {
-    const sidebar = document.querySelector('.sidebar');
-    const maxWidth = Math.max(SIDEBAR_MIN_WIDTH, document.body.clientWidth - MAIN_MIN_WIDTH);
-    const nextWidth = Math.min(Math.max(width, SIDEBAR_MIN_WIDTH), maxWidth);
-    sidebar.style.width = `${nextWidth}px`;
-    sidebar.style.minWidth = `${nextWidth}px`;
-    localStorage.setItem('sidebarWidth', String(nextWidth));
+async function loadAll() {
+    await Promise.all([loadTemplates(), loadSettings(), loadTasks(), loadLogs(), loadToday()]);
+    refreshLiveLog();
 }
-
-function initSidebarResize() {
-    const sidebar = document.querySelector('.sidebar');
-    const storedWidth = Number(localStorage.getItem('sidebarWidth'));
-    applySidebarWidth(Number.isFinite(storedWidth) && storedWidth > 0 ? storedWidth : SIDEBAR_DEFAULT_WIDTH);
-
-    let startX = 0;
-    let startWidth = 0;
-    let resizing = false;
-
-    function isNearRightEdge(event) {
-        const rect = sidebar.getBoundingClientRect();
-        return event.clientY >= rect.top
-            && event.clientY <= rect.bottom
-            && event.clientX >= rect.right - SIDEBAR_EDGE_HITBOX
-            && event.clientX <= rect.right + SIDEBAR_EDGE_HITBOX;
-    }
-
-    function syncHoverCursor(event) {
-        if (resizing) return;
-        sidebar.style.cursor = isNearRightEdge(event) ? 'col-resize' : '';
-    }
-
-    function onPointerMove(event) {
-        const nextWidth = startWidth + (event.clientX - startX);
-        applySidebarWidth(nextWidth);
-    }
-
-    function onPointerUp() {
-        resizing = false;
-        sidebar.classList.remove('resizing');
-        sidebar.style.cursor = '';
-        document.body.style.cursor = '';
-        document.body.style.userSelect = '';
-        window.removeEventListener('pointermove', onPointerMove);
-        window.removeEventListener('pointerup', onPointerUp);
-    }
-
-    sidebar.addEventListener('pointermove', syncHoverCursor);
-    sidebar.addEventListener('pointerleave', () => {
-        if (!resizing) sidebar.style.cursor = '';
-    });
-    sidebar.addEventListener('pointerdown', event => {
-        if (!isNearRightEdge(event)) return;
-        event.preventDefault();
-        resizing = true;
-        startX = event.clientX;
-        startWidth = sidebar.getBoundingClientRect().width;
-        sidebar.classList.add('resizing');
-        sidebar.style.cursor = 'col-resize';
-        document.body.style.cursor = 'col-resize';
-        document.body.style.userSelect = 'none';
-        window.addEventListener('pointermove', onPointerMove);
-        window.addEventListener('pointerup', onPointerUp);
-    });
-
-    window.addEventListener('resize', () => {
-        const currentWidth = sidebar.getBoundingClientRect().width || SIDEBAR_DEFAULT_WIDTH;
-        applySidebarWidth(currentWidth);
-    });
+async function loadTemplates() {
+    currentTemplates = await api('/api/task-templates');
+    const select = document.getElementById('taskTemplate');
+    select.innerHTML = '<option value="">空白任务</option>' + currentTemplates.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
 }
-
-function applyLogPanelHeight(height) {
-    const panel = document.getElementById('logPanel');
-    const main = document.querySelector('.main');
-    const header = document.querySelector('.main-header');
-    const maxHeight = Math.max(LOG_PANEL_MIN_HEIGHT, main.clientHeight - header.offsetHeight - CALENDAR_MIN_HEIGHT);
-    const nextHeight = Math.min(Math.max(height, LOG_PANEL_MIN_HEIGHT), maxHeight);
-    panel.style.height = `${nextHeight}px`;
-    localStorage.setItem('logPanelHeight', String(nextHeight));
+async function loadSettings() {
+    currentSettings = await api('/api/settings');
 }
-
-function initLogPanelResize() {
-    const panel = document.getElementById('logPanel');
-    const resizer = document.getElementById('logPanelResizer');
-    const storedHeight = Number(localStorage.getItem('logPanelHeight'));
-    applyLogPanelHeight(Number.isFinite(storedHeight) && storedHeight > 0 ? storedHeight : LOG_PANEL_DEFAULT_HEIGHT);
-
-    let startY = 0;
-    let startHeight = 0;
-
-    function onPointerMove(event) {
-        const nextHeight = startHeight - (event.clientY - startY);
-        applyLogPanelHeight(nextHeight);
-    }
-
-    function onPointerUp() {
-        panel.classList.remove('dragging');
-        window.removeEventListener('pointermove', onPointerMove);
-        window.removeEventListener('pointerup', onPointerUp);
-    }
-
-    resizer.addEventListener('pointerdown', event => {
-        startY = event.clientY;
-        startHeight = panel.getBoundingClientRect().height;
-        panel.classList.add('dragging');
-        window.addEventListener('pointermove', onPointerMove);
-        window.addEventListener('pointerup', onPointerUp);
-    });
-
-    window.addEventListener('resize', () => {
-        const currentHeight = panel.getBoundingClientRect().height || LOG_PANEL_DEFAULT_HEIGHT;
-        applyLogPanelHeight(currentHeight);
-    });
-}
-
-// ============ 任务列表 ============
-
-async function loadTasks() {
-    const tasks = await api('/api/tasks');
-    currentTasks = tasks;
-    const container = document.getElementById('taskList');
-    container.innerHTML = tasks.map((t, i) => `
-        <div class="task-card" style="border-left: 4px solid ${TASK_COLORS[i % TASK_COLORS.length]}">
-            <div class="task-card-header">
-                <span class="task-name">${esc(t.name)}</span>
-                <span class="task-type">${typeLabel(t.type)}</span>
-            </div>
-            <div class="task-command">${esc(t.command)}</div>
-            <div class="task-schedule">
-                <span>${scheduleLabel(t.schedule)}</span>
-                <span>${nextRunLabel(t.next_run_time)}</span>
-            </div>
-            <div class="task-actions">
-                <button class="btn-run ${t.running ? 'running' : ''}"
-                        onclick="toggleTask('${t.id}')">
-                    ${t.running ? '停止' : '运行'}
-                </button>
-                <button class="btn-more" onclick="showTaskDetails('${t.id}')" title="查看详情" aria-label="查看任务详情">⋯</button>
-            </div>
+async function loadToday() {
+    const data = await api('/api/today');
+    const stats = [
+        ['今日日常', `${data.completed}/${data.total}`],
+        ['运行中', data.running],
+        ['待运行', data.pending],
+        ['失败', data.failed],
+    ].map(([label, value]) => `
+        <div class="stat-card">
+            <div class="stat-label">${label}</div>
+            <div class="stat-value">${value}</div>
         </div>
     `).join('');
+    const legend = ['success', 'running', 'failed', 'timeout'].map(status => `
+        <span class="legend-item"><span class="dot ${status}"></span>${STATUS_TEXT[status]}</span>
+    `).join('');
+    document.getElementById('overview').innerHTML = `${stats}<div class="status-legend">${legend}</div>`;
 }
 
-function typeLabel(type) {
-    return { python: 'Python', executable: 'EXE', custom: '自定义' }[type] || type;
-}
-
-const WEEKDAY_TEXT = { mon:'一', tue:'二', wed:'三', thu:'四', fri:'五', sat:'六', sun:'日' };
-
-function defaultSchedule() {
-    return { enabled: false, mode: 'daily', time: '09:00', weekdays: [] };
+async function loadTasks() {
+    currentTasks = await api('/api/tasks');
+    const list = document.getElementById('taskList');
+    if (!currentTasks.length) {
+        list.innerHTML = '<div class="empty">暂无任务</div>';
+        return;
+    }
+    list.innerHTML = currentTasks.map((task, index) => {
+        const latest = task.latest_log;
+        const status = latest?.status || 'pending';
+        const failed = ['failed', 'error', 'timeout'].includes(status);
+        const taskColor = TASK_COLORS[index % TASK_COLORS.length];
+        return `
+            <article class="task-card ${task.running ? 'running' : ''} ${failed ? 'failed' : ''}" style="border-left-color:${taskColor}">
+                <div class="task-card-head">
+                    <div class="task-name">${esc(task.name)}</div>
+                    <div class="task-type">${TYPE_TEXT[task.type] || esc(task.type)}</div>
+                    <span class="pill ${status}">${STATUS_TEXT[status] || status}</span>
+                </div>
+                <div class="task-meta">
+                    <span class="pill">${scheduleLabel(task.schedule)}</span>
+                    ${task.next_run_time ? `<span class="pill">下次 ${formatDateTime(task.next_run_time)}</span>` : ''}
+                    ${failed && task.failure_streak ? `<span class="pill failed">连续失败 ${task.failure_streak}</span>` : ''}
+                </div>
+                <details>
+                    <summary>命令详情</summary>
+                    <div class="task-command">${esc(task.command)}</div>
+                </details>
+                <div class="task-actions">
+                    <button class="primary-btn ${task.running ? 'stop' : ''}" onclick="toggleTask('${task.id}')">${task.running ? '停止' : '运行'}</button>
+                    <button class="icon-btn" title="详情" onclick="openTaskModal('${task.id}')">...</button>
+                </div>
+            </article>
+        `;
+    }).join('');
 }
 
 function scheduleLabel(schedule) {
-    const s = { ...defaultSchedule(), ...(schedule || {}) };
-    if (!s.enabled) return '未启用定时';
+    const s = { enabled: false, mode: 'daily', time: '09:00', weekdays: [], ...(schedule || {}) };
+    if (!s.enabled) return '未定时';
     if (s.mode === 'weekly') {
-        const days = (s.weekdays && s.weekdays.length ? s.weekdays : Object.keys(WEEKDAY_TEXT))
-            .map(d => WEEKDAY_TEXT[d])
-            .filter(Boolean)
-            .join('');
+        const days = (s.weekdays?.length ? s.weekdays : Object.keys(WEEKDAY_TEXT)).map(day => WEEKDAY_TEXT[day]).join('');
         return `每周${days} ${s.time}`;
     }
     return `每天 ${s.time}`;
 }
-
-function nextRunLabel(nextRunTime) {
-    if (!nextRunTime) return '';
-    const date = new Date(nextRunTime);
+function formatDateTime(value) {
+    const date = new Date(value);
     if (Number.isNaN(date.getTime())) return '';
-    return `下次 ${date.toLocaleString('zh-CN', { hour12: false })}`;
+    return date.toLocaleString('zh-CN', { hour12: false });
 }
-
-function readSchedule(prefix) {
-    return {
-        enabled: document.getElementById(`${prefix}ScheduleEnabled`).checked,
-        mode: document.getElementById(`${prefix}ScheduleMode`).value,
-        time: document.getElementById(`${prefix}ScheduleTime`).value || '09:00',
-        weekdays: [...document.querySelectorAll(`input[name="${prefix}Weekday"]:checked`)].map(el => el.value),
-    };
-}
-
-function writeSchedule(prefix, schedule) {
-    const s = { ...defaultSchedule(), ...(schedule || {}) };
-    document.getElementById(`${prefix}ScheduleEnabled`).checked = !!s.enabled;
-    setScheduleMode(prefix, s.mode || 'daily');
-    setScheduleTime(prefix, s.time || '09:00');
-    document.querySelectorAll(`input[name="${prefix}Weekday"]`).forEach(el => {
-        el.checked = (s.weekdays || []).includes(el.value);
-    });
-}
-
-function normalizeTimeValue(value) {
-    const match = String(value || '').match(/^(\d{1,2}):(\d{1,2})$/);
-    if (!match) return '09:00';
-    const hour = Math.min(Math.max(Number(match[1]), 0), 23);
-    const minute = Math.min(Math.max(Number(match[2]), 0), 59);
-    return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-}
-
-function setScheduleTime(prefix, value) {
-    const time = normalizeTimeValue(value);
-    document.getElementById(`${prefix}ScheduleTime`).value = time;
-    document.getElementById(`${prefix}ScheduleTimeLabel`).textContent = time;
-    renderTimePicker(prefix);
-}
-
-function renderTimePicker(prefix) {
-    const popover = document.getElementById(`${prefix}TimePickerPopover`);
-    if (!popover) return;
-
-    const [selectedHour, selectedMinute] = normalizeTimeValue(document.getElementById(`${prefix}ScheduleTime`).value).split(':');
-    const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
-    const minutes = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'));
-
-    popover.innerHTML = `
-        <div class="time-picker-group">
-            <div class="time-picker-title">小时</div>
-            <div class="time-picker-column time-picker-hours">
-                ${hours.map(hour => `<button type="button" class="time-picker-option ${hour === selectedHour ? 'active' : ''}" onclick="chooseTimePart('${prefix}', 'hour', '${hour}', event)">${hour}</button>`).join('')}
-            </div>
-        </div>
-        <div class="time-picker-group">
-            <div class="time-picker-title">分钟</div>
-            <div class="time-picker-column time-picker-minutes">
-                ${minutes.map(minute => `<button type="button" class="time-picker-option ${minute === selectedMinute ? 'active' : ''}" onclick="chooseTimePart('${prefix}', 'minute', '${minute}', event)">${minute}</button>`).join('')}
-            </div>
-        </div>
-    `;
-}
-
-function chooseTimePart(prefix, part, value, event) {
-    event.stopPropagation();
-    const [hour, minute] = normalizeTimeValue(document.getElementById(`${prefix}ScheduleTime`).value).split(':');
-    setScheduleTime(prefix, part === 'hour' ? `${value}:${minute}` : `${hour}:${value}`);
-}
-
-function closeTimePickers() {
-    document.querySelectorAll('.time-picker.open').forEach(el => el.classList.remove('open'));
-}
-
-function toggleTimePicker(prefix, event) {
-    event.stopPropagation();
-    const picker = document.getElementById(`${prefix}TimePicker`);
-    const shouldOpen = !picker.classList.contains('open');
-    closeTimePickers();
-    if (shouldOpen) {
-        renderTimePicker(prefix);
-        picker.classList.add('open');
-    }
-}
-
-function setScheduleMode(prefix, mode) {
-    document.getElementById(`${prefix}ScheduleMode`).value = mode;
-    syncScheduleMode(prefix);
-}
-
-function syncScheduleMode(prefix) {
-    const mode = document.getElementById(`${prefix}ScheduleMode`).value;
-    document.querySelectorAll(`[data-schedule-prefix="${prefix}"]`).forEach(button => {
-        button.classList.toggle('active', button.dataset.mode === mode);
-    });
-    document.getElementById(`${prefix}WeekdaysGroup`).style.display = mode === 'weekly' ? 'grid' : 'none';
-}
-
-function esc(s) {
-    const d = document.createElement('div');
-    d.textContent = s;
-    return d.innerHTML;
+function durationText(log) {
+    if (!log?.start_time) return '';
+    const end = log.end_time ? new Date(log.end_time) : new Date();
+    const seconds = Math.max(0, Math.round((end - new Date(log.start_time)) / 1000));
+    return seconds >= 60 ? `${Math.floor(seconds / 60)}分${seconds % 60}秒` : `${seconds}秒`;
 }
 
 async function toggleTask(id) {
-    const task = currentTasks.find(t => t.id === id);
-    if (task && task.running) {
-        await stopTask(id);
+    const task = currentTasks.find(item => item.id === id);
+    if (task?.running) {
+        const result = await api(`/api/tasks/${id}/stop`, { method: 'POST' });
+        if (result.error) alert(result.error);
     } else {
-        await runTask(id);
+        const result = await api(`/api/tasks/${id}/run`, { method: 'POST' });
+        if (result.error) alert(result.error);
+        liveTaskId = id;
     }
-}
-
-async function runTask(id) {
-    const result = await api(`/api/tasks/${id}/run`, { method: 'POST' });
-    if (result.error) {
-        alert(result.error);
-        return;
-    }
-    loadTasks();
+    await refreshAfterAction();
     pollTask(id);
 }
-
-async function stopTask(id) {
-    const result = await api(`/api/tasks/${id}/stop`, { method: 'POST' });
-    if (result.error) {
-        alert(result.error);
-        loadTasks();
-        return;
-    }
-    loadTasks();
-    loadLogs();
-    pollTask(id);
-}
-
 function pollTask(id) {
     if (taskPolls[id]) return;
-    const interval = setInterval(async () => {
-        const res = await api(`/api/status/${id}`);
-        if (!res.running) {
-            clearInterval(interval);
+    taskPolls[id] = setInterval(async () => {
+        const status = await api(`/api/status/${id}`);
+        refreshLiveLog(status);
+        await loadTasks();
+        await loadToday();
+        if (!status.running) {
+            clearInterval(taskPolls[id]);
             delete taskPolls[id];
-            loadTasks();
-            loadLogs();
+            await loadLogs();
+            await loadToday();
+            refreshLiveLog();
         }
-    }, 2000);
-    taskPolls[id] = interval;
+    }, 1200);
+}
+async function refreshAfterAction() {
+    await Promise.all([loadTasks(), loadLogs(), loadToday()]);
+    refreshLiveLog();
 }
 
-async function deleteTask(id, name) {
-    if (!confirm(`确定删除任务「${name}」？`)) return;
-    await api(`/api/tasks/${id}`, { method: 'DELETE' });
-    loadTasks();
+async function runAllDailies() {
+    const result = await api('/api/tasks/run-dailies', { method: 'POST' });
+    if (result.error) {
+        alert(result.error);
+        return;
+    }
+    if (result.started?.[0]) liveTaskId = result.started[0].id;
+    result.started.forEach(task => pollTask(task.id));
+    await refreshAfterAction();
 }
 
-function showTaskDetails(id) {
-    const task = currentTasks.find(t => t.id === id);
-    if (!task) return;
-
+function openTaskModal(id = null) {
     selectedTaskId = id;
-    document.getElementById('detailName').value = task.name;
-    document.getElementById('detailType').textContent = typeLabel(task.type);
-    document.getElementById('detailCreated').textContent = task.created_at || '-';
-    document.getElementById('detailCommand').value = task.command;
-    writeSchedule('detail', task.schedule);
-
-    const status = document.getElementById('detailStatus');
-    status.textContent = task.running ? '运行中' : '空闲';
-    status.className = `detail-status ${task.running ? 'running' : 'idle'}`;
-
-    document.getElementById('detailModal').classList.add('show');
-    document.getElementById('detailName').focus();
+    const task = id ? currentTasks.find(item => item.id === id) : null;
+    document.getElementById('taskModalTitle').textContent = task ? '编辑任务' : '添加任务';
+    document.getElementById('deleteTaskBtn').style.visibility = task ? 'visible' : 'hidden';
+    document.getElementById('taskTemplate').value = '';
+    writeTaskForm(task || {
+        name: '',
+        type: 'custom',
+        command: '',
+        schedule: { enabled: false, mode: 'daily', time: '09:00', weekdays: [] },
+    });
+    document.getElementById('taskModal').classList.add('show');
+    document.getElementById('taskName').focus();
 }
-
-function hideDetailModal() {
-    document.getElementById('detailModal').classList.remove('show');
-    selectedTaskId = null;
+function applyTemplate(templateId) {
+    const template = currentTemplates.find(item => item.id === templateId);
+    if (template) writeTaskForm(template);
 }
-
-async function deleteSelectedTask() {
-    const task = currentTasks.find(t => t.id === selectedTaskId);
-    if (!task) return;
-
-    if (!confirm(`确定删除任务「${task.name}」？`)) return;
-    await api(`/api/tasks/${task.id}`, { method: 'DELETE' });
-    hideDetailModal();
-    loadTasks();
+function writeTaskForm(task) {
+    document.getElementById('taskName').value = task.name || '';
+    document.getElementById('taskType').value = task.type || 'custom';
+    document.getElementById('taskCommand').value = task.command || '';
+    const schedule = { enabled: false, mode: 'daily', time: '09:00', weekdays: [], ...(task.schedule || {}) };
+    document.getElementById('scheduleEnabled').checked = !!schedule.enabled;
+    document.getElementById('scheduleTime').value = schedule.time || '09:00';
+    syncTimeDisplay();
+    document.getElementById('scheduleMode').value = schedule.mode || 'daily';
+    document.querySelectorAll('input[name="weekday"]').forEach(input => input.checked = (schedule.weekdays || []).includes(input.value));
+    syncWeekdays();
 }
-
-async function saveSelectedTask() {
-    const task = currentTasks.find(t => t.id === selectedTaskId);
-    if (!task) return;
-
-    const name = document.getElementById('detailName').value.trim();
-    const command = document.getElementById('detailCommand').value.trim();
-    const schedule = readSchedule('detail');
-    if (!name || !command) {
+function readTaskForm() {
+    return {
+        name: document.getElementById('taskName').value.trim(),
+        type: document.getElementById('taskType').value,
+        command: document.getElementById('taskCommand').value.trim(),
+        schedule: {
+            enabled: document.getElementById('scheduleEnabled').checked,
+            mode: document.getElementById('scheduleMode').value,
+            time: document.getElementById('scheduleTime').value || '09:00',
+            weekdays: [...document.querySelectorAll('input[name="weekday"]:checked')].map(input => input.value),
+        },
+    };
+}
+function syncWeekdays() {
+    document.getElementById('weekdayRow').style.display = document.getElementById('scheduleMode').value === 'weekly' ? 'flex' : 'none';
+}
+function timeParts() {
+    const value = document.getElementById('scheduleTime').value || '09:00';
+    const [hour = '09', minute = '00'] = value.split(':');
+    return { hour: hour.padStart(2, '0'), minute: minute.padStart(2, '0') };
+}
+function syncTimeDisplay() {
+    const { hour, minute } = timeParts();
+    document.getElementById('scheduleTime').value = `${hour}:${minute}`;
+    document.getElementById('scheduleTimeText').textContent = `${hour}:${minute}`;
+    renderTimePicker();
+}
+function renderTimePicker() {
+    const popover = document.getElementById('timePopover');
+    if (!popover) return;
+    const { hour, minute } = timeParts();
+    const hours = Array.from({ length: 24 }, (_, index) => String(index).padStart(2, '0'));
+    const minutes = Array.from({ length: 60 }, (_, index) => String(index).padStart(2, '0'));
+    const column = (items, type, selected) => `
+        <div class="time-column">
+            ${items.map(item => `<button class="time-option ${item === selected ? 'selected' : ''}" type="button" onclick="setTimePart('${type}', '${item}')">${item}</button>`).join('')}
+        </div>
+    `;
+    popover.innerHTML = column(hours, 'hour', hour) + column(minutes, 'minute', minute);
+}
+function scrollSelectedTimeOptions() {
+    document.querySelectorAll('#timePopover .time-option.selected').forEach(option => {
+        option.scrollIntoView({ block: 'center' });
+    });
+}
+function toggleTimePicker(event) {
+    event.stopPropagation();
+    renderTimePicker();
+    const popover = document.getElementById('timePopover');
+    popover.classList.toggle('show');
+    if (popover.classList.contains('show')) {
+        popover.classList.remove('above');
+        const rect = popover.getBoundingClientRect();
+        const modalRect = document.querySelector('#taskModal .modal').getBoundingClientRect();
+        if (rect.bottom > modalRect.bottom - 12) popover.classList.add('above');
+        scrollSelectedTimeOptions();
+    }
+}
+function setTimePart(type, value) {
+    const { hour, minute } = timeParts();
+    document.getElementById('scheduleTime').value = type === 'hour' ? `${value}:${minute}` : `${hour}:${value}`;
+    syncTimeDisplay();
+}
+async function saveTask() {
+    const payload = readTaskForm();
+    if (!payload.name || !payload.command) {
         alert('请填写任务名称和执行命令');
         return;
     }
+    const url = selectedTaskId ? `/api/tasks/${selectedTaskId}` : '/api/tasks';
+    const result = await api(url, { method: selectedTaskId ? 'PUT' : 'POST', body: JSON.stringify(payload) });
+    if (result.error) {
+        alert(result.error);
+        return;
+    }
+    closeModal('taskModal');
+    await refreshAfterAction();
+}
+async function deleteCurrentTask() {
+    if (!selectedTaskId) return;
+    const task = currentTasks.find(item => item.id === selectedTaskId);
+    if (!confirm(`确定删除「${task?.name || selectedTaskId}」吗？`)) return;
+    await api(`/api/tasks/${selectedTaskId}`, { method: 'DELETE' });
+    closeModal('taskModal');
+    await refreshAfterAction();
+}
 
-    const result = await api(`/api/tasks/${task.id}`, {
+function openSettingsModal() {
+    document.getElementById('barkUrl').value = currentSettings.bark_url || '';
+    document.getElementById('windowsNotifications').checked = !!currentSettings.windows_notifications;
+    document.getElementById('notifySuccess').checked = !!currentSettings.notify_on_success;
+    document.getElementById('notifyFailure').checked = !!currentSettings.notify_on_failure;
+    document.getElementById('settingsModal').classList.add('show');
+}
+async function saveSettings() {
+    const result = await api('/api/settings', {
         method: 'PUT',
-        body: JSON.stringify({ name, command, schedule }),
+        body: JSON.stringify({
+            bark_url: document.getElementById('barkUrl').value.trim(),
+            windows_notifications: document.getElementById('windowsNotifications').checked,
+            notify_on_success: document.getElementById('notifySuccess').checked,
+            notify_on_failure: document.getElementById('notifyFailure').checked,
+        }),
     });
     if (result.error) {
         alert(result.error);
         return;
     }
-
-    hideDetailModal();
-    loadTasks();
+    currentSettings = result;
+    closeModal('settingsModal');
 }
 
-// ============ 添加任务 ============
-
-function showAddModal() {
-    document.getElementById('addModal').classList.add('show');
-    writeSchedule('task', defaultSchedule());
-    document.getElementById('taskName').focus();
+async function loadLogs() {
+    currentLogs = await api(`/api/logs?month=${monthStr()}`);
+    renderCalendar();
+    renderDayLogs();
 }
-function hideAddModal() {
-    document.getElementById('addModal').classList.remove('show');
-    document.getElementById('taskName').value = '';
-    document.getElementById('taskCommand').value = '';
-    writeSchedule('task', defaultSchedule());
-}
-
-async function addTask() {
-    const name = document.getElementById('taskName').value.trim();
-    const command = document.getElementById('taskCommand').value.trim();
-    const type = document.getElementById('taskType').value;
-    const schedule = readSchedule('task');
-    if (!name || !command) {
-        alert('请填写任务名称和执行命令');
-        return;
-    }
-    await api('/api/tasks', {
-        method: 'POST',
-        body: JSON.stringify({ name, command, type, schedule }),
+function latestLogsByTask(logs) {
+    const ordered = [...logs].sort((a, b) => String(b.end_time || b.start_time || '').localeCompare(String(a.end_time || a.start_time || '')));
+    const seen = new Set();
+    return ordered.filter(log => {
+        if (seen.has(log.task_id)) return false;
+        seen.add(log.task_id);
+        return true;
     });
-    hideAddModal();
-    loadTasks();
 }
-
-// ============ 日历 ============
-
+function statusSortValue(status) {
+    const index = STATUS_ORDER.indexOf(status);
+    return index === -1 ? STATUS_ORDER.length : index;
+}
+function renderDayBadges(logs) {
+    const counts = {};
+    logs.forEach(log => counts[log.status] = (counts[log.status] || 0) + 1);
+    return Object.entries(counts)
+        .sort(([a], [b]) => statusSortValue(a) - statusSortValue(b))
+        .map(([status, count]) => `
+            <span class="day-badge ${status}" title="${STATUS_TEXT[status] || status} ${count}">${STATUS_BADGE_TEXT[status] || '?'}${count > 1 ? count : ''}</span>
+        `).join('');
+}
 function renderCalendar() {
     document.getElementById('monthTitle').textContent = `${currentYear} 年 ${currentMonth + 1} 月`;
-
-    const firstDay = new Date(currentYear, currentMonth, 1);
-    let startWeekday = firstDay.getDay();
-    if (startWeekday === 0) startWeekday = 7;
-    startWeekday--;
-
+    const first = new Date(currentYear, currentMonth, 1);
+    let start = first.getDay();
+    if (start === 0) start = 7;
+    start -= 1;
     const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-    const daysInPrev = new Date(currentYear, currentMonth, 0).getDate();
-
+    const prevDays = new Date(currentYear, currentMonth, 0).getDate();
+    const totalCells = Math.ceil((start + daysInMonth) / 7) * 7;
     const todayStr = formatDate(businessDate());
     const logMap = {};
-    currentLogs.forEach(l => {
-        if (!logMap[l.date]) logMap[l.date] = [];
-        logMap[l.date].push(l);
+    currentLogs.forEach(log => {
+        logMap[log.date] ||= [];
+        logMap[log.date].push(log);
     });
 
     let html = '';
-    const totalCells = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
-
     for (let i = 0; i < totalCells; i++) {
-        const dayNum = i - startWeekday + 1;
-        let dateStr, displayNum, isOther = false;
-
+        const dayNum = i - start + 1;
+        let date;
+        let display;
+        let other = false;
         if (dayNum < 1) {
-            displayNum = daysInPrev + dayNum;
-            const d = new Date(currentYear, currentMonth - 1, displayNum);
-            dateStr = formatDate(d);
-            isOther = true;
+            display = prevDays + dayNum;
+            date = new Date(currentYear, currentMonth - 1, display);
+            other = true;
         } else if (dayNum > daysInMonth) {
-            displayNum = dayNum - daysInMonth;
-            const d = new Date(currentYear, currentMonth + 1, displayNum);
-            dateStr = formatDate(d);
-            isOther = true;
+            display = dayNum - daysInMonth;
+            date = new Date(currentYear, currentMonth + 1, display);
+            other = true;
         } else {
-            displayNum = dayNum;
-            dateStr = formatDate(new Date(currentYear, currentMonth, dayNum));
+            display = dayNum;
+            date = new Date(currentYear, currentMonth, display);
         }
-
-        const isToday = dateStr === todayStr;
-        const isSelected = dateStr === selectedDate;
-        const dayLogs = logMap[dateStr] || [];
-
-        let dots = '';
-        const seen = new Set();
-        dayLogs.forEach(l => {
-            if (!seen.has(l.task_id)) {
-                seen.add(l.task_id);
-                dots += `<div class="cal-dot ${l.status}"></div>`;
-            }
-        });
-
+        const dateStr = formatDate(date);
+        const dayLogs = latestLogsByTask(logMap[dateStr] || []);
+        const badges = renderDayBadges(dayLogs);
         html += `
-            <div class="cal-day ${isToday ? 'today' : ''} ${isOther ? 'other-month' : ''} ${isSelected ? 'selected' : ''}"
-                 onclick="selectDate('${dateStr}')">
-                <div class="cal-day-number">${displayNum}</div>
-                <div class="cal-dots">${dots}</div>
-            </div>
+            <button class="day ${dateStr === todayStr ? 'today' : ''} ${dateStr === selectedDate ? 'selected' : ''} ${other ? 'other' : ''}" onclick="selectDate('${dateStr}')">
+                <span class="day-number">${display}</span>
+                <span class="day-badges">${badges}</span>
+            </button>
         `;
     }
-
-    document.getElementById('calDays').innerHTML = html;
+    document.getElementById('days').innerHTML = html;
 }
-
-function changeMonth(delta) {
-    currentMonth += delta;
-    if (currentMonth < 0) { currentMonth = 11; currentYear--; }
-    if (currentMonth > 11) { currentMonth = 0; currentYear++; }
-    loadLogs();
+function renderDayLogs() {
+    const logs = currentLogs.filter(log => log.date === selectedDate).sort((a, b) => String(b.start_time).localeCompare(String(a.start_time)));
+    document.getElementById('logPanelTitle').textContent = `${selectedDate} 运行记录`;
+    document.getElementById('logCount').textContent = `${logs.length} 条`;
+    const list = document.getElementById('logList');
+    if (!logs.length) {
+        list.innerHTML = '<div class="empty">当天暂无运行记录</div>';
+        return;
+    }
+    list.innerHTML = logs.map(log => {
+        const failed = ['failed', 'error', 'timeout'].includes(log.status);
+        const running = log.status === 'running';
+        return `
+            <button class="log-row ${failed ? 'failed' : ''} ${running ? 'running' : ''}" onclick="showOutput('${log.id}')">
+                <span class="dot ${log.status}"></span>
+                <span class="log-name">${esc(log.task_name)}</span>
+                <span class="pill ${log.status}">${STATUS_TEXT[log.status] || log.status}</span>
+                <span class="log-duration">${durationText(log)}</span>
+            </button>
+        `;
+    }).join('');
 }
-
-function goToday() {
-    const t = businessDate();
-    currentYear = t.getFullYear();
-    currentMonth = t.getMonth();
-    selectedDate = formatDate(t);
-    loadLogs();
+function showOutput(logId) {
+    const log = currentLogs.find(item => item.id === logId) || currentTasks.map(task => task.latest_log).find(log => log?.id === logId);
+    if (!log) return;
+    document.getElementById('outputTitle').textContent = `${log.task_name} - ${STATUS_TEXT[log.status] || log.status}`;
+    document.getElementById('outputContent').textContent = log.output || '无输出';
+    document.getElementById('outputModal').classList.add('show');
 }
-
 function selectDate(dateStr) {
     selectedDate = dateStr;
     renderCalendar();
     renderDayLogs();
 }
-
-// ============ 日志 ============
-
-async function loadLogs() {
-    currentLogs = await api(`/api/logs?month=${getMonthStr()}`);
-    renderCalendar();
-    renderDayLogs();
+function changeMonth(delta) {
+    currentMonth += delta;
+    if (currentMonth < 0) { currentMonth = 11; currentYear -= 1; }
+    if (currentMonth > 11) { currentMonth = 0; currentYear += 1; }
+    loadLogs();
+}
+function goToday() {
+    const day = businessDate();
+    currentYear = day.getFullYear();
+    currentMonth = day.getMonth();
+    selectedDate = formatDate(day);
+    loadLogs();
 }
 
-function renderDayLogs() {
-    const dayLogs = currentLogs.filter(l => l.date === selectedDate);
-    const header = document.getElementById('logPanelHeader');
-    header.textContent = `${selectedDate} 运行记录 (${dayLogs.length})`;
-
-    const container = document.getElementById('logList');
-    if (dayLogs.length === 0) {
-        container.innerHTML = '<div class="log-empty">当天暂无运行记录</div>';
+async function refreshLiveLog(status = null) {
+    let task = liveTaskId ? currentTasks.find(item => item.id === liveTaskId) : currentTasks.find(item => item.running);
+    if (!task) {
+        document.getElementById('liveLogTitle').textContent = '';
+        document.getElementById('liveLog').textContent = '暂无运行中的任务';
         return;
     }
-
-    container.innerHTML = dayLogs.map(l => {
-        const startTime = new Date(l.start_time).toLocaleTimeString('zh-CN', { hour12: false });
-        let duration = '';
-        if (l.end_time) {
-            const sec = Math.round((new Date(l.end_time) - new Date(l.start_time)) / 1000);
-            duration = sec >= 60 ? `${Math.floor(sec/60)}分${sec%60}秒` : `${sec}秒`;
-        } else {
-            duration = '运行中...';
-        }
-        const statusText = { success:'成功', failed:'失败', running:'运行中', timeout:'超时', error:'出错', stopped:'已停止', interrupted:'已中断' }[l.status] || l.status;
-        const statusColor = { success:'#38a169', running:'#d69e2e', stopped:'#718096', timeout:'#dd6b20', interrupted:'#805ad5' }[l.status] || '#e53e3e';
-        return `
-            <div class="log-item" style="cursor:pointer" onclick="showOutput('${esc(l.task_name)}', \`${btoa(encodeURIComponent(l.output || '无输出'))}\`)">
-                <div class="log-status ${l.status}"></div>
-                <span class="log-name">${esc(l.task_name)}</span>
-                <span class="log-time">${startTime}</span>
-                <span style="color:${statusColor}">${statusText}</span>
-                <span class="log-duration">${duration}</span>
-            </div>
-        `;
-    }).join('');
+    if (!status) status = await api(`/api/status/${task.id}`);
+    const log = status.log || task.latest_log;
+    document.getElementById('liveLogTitle').textContent = task.name;
+    document.getElementById('liveLog').textContent = log?.output || '已启动，等待输出...';
+    const live = document.getElementById('liveLog');
+    live.scrollTop = live.scrollHeight;
+    if (!status.running) liveTaskId = null;
 }
 
-function showOutput(name, encoded) {
-    document.getElementById('outputTitle').textContent = `${name} - 运行输出`;
-    document.getElementById('outputContent').textContent = decodeURIComponent(atob(encoded));
-    document.getElementById('outputModal').classList.add('show');
-}
-function hideOutputModal() {
-    document.getElementById('outputModal').classList.remove('show');
-}
-
-// 点击弹窗外部关闭
-document.querySelectorAll('.modal-overlay').forEach(el => {
-    el.addEventListener('click', e => {
-        closeTimePickers();
-        if (e.target === el) el.classList.remove('show');
+document.querySelectorAll('.modal-overlay').forEach(modal => {
+    modal.addEventListener('click', event => {
+        if (event.target === modal) modal.classList.remove('show');
     });
 });
-
-document.addEventListener('click', closeTimePickers);
-
-document.querySelectorAll('.time-picker').forEach(el => {
-    el.addEventListener('click', e => e.stopPropagation());
+document.addEventListener('click', event => {
+    const popover = document.getElementById('timePopover');
+    if (!popover || event.target.closest('.time-field')) return;
+    popover.classList.remove('show');
 });
-
-// ESC 关闭弹窗
-document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') {
-        closeTimePickers();
-        document.querySelectorAll('.modal-overlay.show').forEach(el => el.classList.remove('show'));
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+        document.getElementById('timePopover')?.classList.remove('show');
+        document.querySelectorAll('.modal-overlay.show').forEach(modal => modal.classList.remove('show'));
     }
 });
 
-// 初始化
-initSidebarResize();
-initLogPanelResize();
-loadTasks();
-loadLogs();
-
-// 定期刷新任务状态
-setInterval(loadTasks, 5000);
+loadAll();
+setInterval(async () => {
+    await loadTasks();
+    await loadToday();
+    refreshLiveLog();
+}, 5000);
 </script>
 </body>
 </html>
