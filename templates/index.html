@@ -510,6 +510,22 @@
             font-size: 13px;
             color: #334155;
         }
+        .settings-section {
+            display: grid;
+            gap: 10px;
+            padding-top: 4px;
+        }
+        .settings-section-title {
+            font-size: 13px;
+            font-weight: 800;
+            color: #253044;
+        }
+        .setting-help {
+            margin-top: -4px;
+            font-size: 12px;
+            line-height: 1.5;
+            color: #64748b;
+        }
         .modal-actions {
             display: flex;
             justify-content: space-between;
@@ -586,7 +602,7 @@
             </div>
             <div class="toolbar-actions">
                 <button class="ghost-btn" onclick="goToday()">今天</button>
-                <button class="ghost-btn" onclick="openSettingsModal()">通知</button>
+                <button class="ghost-btn" onclick="openSettingsModal()">设置</button>
                 <button class="primary-btn" onclick="runAllDailies()">运行全部日常</button>
             </div>
         </div>
@@ -685,8 +701,17 @@
 
     <div class="modal-overlay" id="settingsModal">
         <div class="modal">
-            <h2>通知设置</h2>
+            <h2>设置</h2>
             <div class="form-grid">
+                <div class="settings-section">
+                    <div class="settings-section-title">启动</div>
+                    <div class="check-row">
+                        <label><input type="checkbox" id="autostartEnabled"> 开机自启动</label>
+                        <label><input type="checkbox" id="catchUpMissedOnStartup"> 启动后补跑错过的定时任务</label>
+                    </div>
+                    <div class="setting-help">补跑只会在当天第一次启动 TaskOrbit 时检查：如果当前时间已经晚于任务的定时时间，且今天还没有成功运行过，就立即运行。</div>
+                </div>
+                <div class="settings-section-title">通知</div>
                 <div class="field">
                     <label>Bark 地址</label>
                     <input id="barkUrl" placeholder="https://api.day.app/你的Key">
@@ -1030,6 +1055,8 @@ async function deleteCurrentTask() {
 }
 
 function openSettingsModal() {
+    document.getElementById('autostartEnabled').checked = !!currentSettings.autostart_enabled;
+    document.getElementById('catchUpMissedOnStartup').checked = currentSettings.catch_up_missed_on_startup !== false;
     document.getElementById('barkUrl').value = currentSettings.bark_url || '';
     document.getElementById('windowsNotifications').checked = !!currentSettings.windows_notifications;
     document.getElementById('notifySuccess').checked = !!currentSettings.notify_on_success;
@@ -1040,6 +1067,8 @@ async function saveSettings() {
     const result = await api('/api/settings', {
         method: 'PUT',
         body: JSON.stringify({
+            autostart_enabled: document.getElementById('autostartEnabled').checked,
+            catch_up_missed_on_startup: document.getElementById('catchUpMissedOnStartup').checked,
             bark_url: document.getElementById('barkUrl').value.trim(),
             windows_notifications: document.getElementById('windowsNotifications').checked,
             notify_on_success: document.getElementById('notifySuccess').checked,

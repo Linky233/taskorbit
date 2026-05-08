@@ -1,0 +1,9 @@
+{
+  "bark_url": "",
+  "windows_notifications": true,
+  "notify_on_success": true,
+  "notify_on_failure": true,
+  "autostart_enabled": false,
+  "catch_up_missed_on_startup": true,
+  "last_startup_catch_up_date": ""
+}

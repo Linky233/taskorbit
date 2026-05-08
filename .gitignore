@@ -8,6 +8,8 @@ env/
 
 .claude/
 
+data/tasks.json
+data/settings.json
 data/logs.json
 data/startup.log
 .taskorbit-deps

@@ -1,0 +1,28 @@
+[
+  {
+    "id": "task_example_python",
+    "name": "Example Python task",
+    "command": "python \"C:\\path\\to\\script.py\"",
+    "type": "python",
+    "created_at": "2026-01-01",
+    "schedule": {
+      "enabled": false,
+      "mode": "daily",
+      "time": "09:00",
+      "weekdays": []
+    }
+  },
+  {
+    "id": "task_example_command",
+    "name": "Example shell command",
+    "command": "echo Hello from TaskOrbit",
+    "type": "custom",
+    "created_at": "2026-01-01",
+    "schedule": {
+      "enabled": false,
+      "mode": "weekly",
+      "time": "09:00",
+      "weekdays": ["mon", "wed", "fri"]
+    }
+  }
+]

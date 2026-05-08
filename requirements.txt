@@ -2,3 +2,4 @@ flask
 pystray
 Pillow
 APScheduler
+winotify
